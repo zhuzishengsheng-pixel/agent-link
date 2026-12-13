@@ -1,0 +1,13 @@
+{
+  "schema": "agent-link-bootstrap-v1",
+  "exampleNote": "示例：复制为 bootstrap.json 后按需填写；不填则不回填任何项目，空树即空树。",
+  "projectName": "<示例项目>",
+  "base": "2026-01-01T00:00:00+08:00",
+  "items": [
+    [
+      "<分类>｜<标题>",
+      "path/to/artifact.md",
+      "<说明>"
+    ]
+  ]
+}

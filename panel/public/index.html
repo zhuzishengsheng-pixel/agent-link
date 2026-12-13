@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智能体联络站 · 数据内核调试页</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232ea88a'/%3E%3Crect x='9' y='8' width='14' height='16' rx='2' fill='%23eafff5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>智能体联络站</h1>
+  <span class="kernel-note" style="font-size:12px;line-height:1.4;color:#8a5a00;background:#fff6e5;border:1px solid #f0c36d;border-radius:10px;padding:2px 8px;white-space:nowrap">这是数据内核调试页，主界面在 client 8780</span>
+  <nav id="top-nav">
+    <button class="tab-btn active" data-view="chat">对话</button>
+    <button class="tab-btn" data-view="task">项目</button>
+    <button class="tab-btn" data-view="index">索引</button>
+    <button class="tab-btn" data-view="legacy-review">复核</button>
+    <button class="tab-btn" data-view="approvals">授权</button>
+  </nav>
+  <span id="conn-status" class="badge">连接中</span>
+</header>
+<div id="panel-notice" class="notice" hidden></div>
+<div id="app">
+  <div id="chat-view">
+    <aside id="sidebar">
+      <div id="contacts"></div>
+    </aside>
+    <main id="chat-main">
+      <div id="chat-header">群聊 · 所有人</div>
+      <div id="chat-messages"></div>
+      <div id="send-error" class="send-error" hidden></div>
+      <form id="chat-input-bar">
+        <input id="chat-text" placeholder="输入消息，回车发送" autocomplete="off">
+        <button type="submit" id="chat-send-btn">发送</button>
+      </form>
+    </main>
+  </div>
+  <div id="task-view" hidden>
+    <div id="tree-toolbar">
+      <div id="tree-stats" aria-label="项目树状态"></div>
+      <div class="tree-toolbar-actions">
+        <span id="tree-updated" class="tree-updated"></span>
+        <button id="tree-refresh" class="tree-tool-btn" type="button">刷新</button>
+        <label class="tree-mode-label" for="tree-mode">视图</label>
+        <select id="tree-mode" class="tree-mode-select" title="切换视图">
+          <option value="list">列表</option>
+          <option value="tech">科技树（竖向）</option>
+          <option value="graph">径向树</option>
+        </select>
+      </div>
+    </div>
+    <div id="attention-strip"></div>
+    <section id="tree-quarantine-host" aria-label="隔离区"></section>
+    <details id="tree-summary">
+      <summary>来源与图例</summary>
+      <div id="tree-src-host"></div>
+      <div id="tree-legend"></div>
+    </details>
+    <div id="tree-main">
+      <div id="tree-panel">
+        <div id="tree-graph-controls" hidden></div>
+        <div id="tree-graph" hidden></div>
+        <div id="tree-root" hidden></div>
+      </div>
+      <dialog id="tree-detail" popover="manual" aria-labelledby="tree-detail-title">
+        <div class="detail-topbar">
+          <span id="tree-detail-title">节点详情</span>
+          <button id="tree-detail-close" class="tree-tool-btn" type="button" autofocus>关闭</button>
+        </div>
+        <div id="tree-detail-content"></div>
+      </dialog>
+    </div>
+  </div>
+  <div id="index-view" hidden>
+    <div id="index-overview"></div>
+  </div>
+  <div id="legacy-review-view" hidden>
+    <div id="legacy-review-panel">
+      <h2 class="idx-h">历史账复核</h2>
+      <div class="idx-updated">这里只列已归档但仍有产物/验收关键词的旧账。核对产物后可“标为已核”（不等于验收），或“验收”（需写证据）。</div>
+      <div id="legacy-review-list"></div>
+      <div id="legacy-review-error" class="send-error" hidden></div>
+    </div>
+  </div>
+  <div id="approvals-view" hidden>
+    <div id="approvals-panel">
+      <h2 class="idx-h">待批准（L≥3 动作，人工授权）</h2>
+      <div id="approvals-hint" class="idx-updated">Agent 调用 L3（打断）/ L4（装/卸）且没有 approvalId 时会停在这里。批准后，Agent 用原参数 + approvalId 重试一次；拒绝/过期/重放/参数被改都会结构化拒绝。</div>
+      <div id="approvals-list"></div>
+      <div id="approvals-error" class="send-error" hidden></div>
+      <h2 class="idx-h">最近审计（TREE_HOME/audit.jsonl，append-only 哈希链）</h2>
+      <div id="approvals-audit"></div>
+    </div>
+  </div>
+</div>
+<script type="module" src="/tree-of-life.js"></script>
+<script type="module" src="/tree-tech.js"></script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

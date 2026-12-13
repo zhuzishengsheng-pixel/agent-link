@@ -1,0 +1,17 @@
+{
+  "id": "agent-link-wb-bridge",
+  "name": "Agent Link WB Bridge",
+  "version": "0.0.1",
+  "description": "Agent Link 独立通道原型：把 hub 收件箱里 [wb:<conversationId>] 的消息注入对应 WorkBuddy 会话，并把回复回传 hub。",
+  "ui": {
+    "entry": {
+      "title": "Agent Link Bridge",
+      "url": "./ui/index.html",
+      "keepAlive": true
+    }
+  },
+  "service": {
+    "entry": "./server/index.cjs",
+    "process": "fork"
+  }
+}

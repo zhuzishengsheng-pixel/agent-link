@@ -1,0 +1,21 @@
+node_modules/
+*.log
+# 证据截图/大二进制不入代码仓（证据留 CC_work/handover 或 .qoder/evidence）
+.qoder/evidence/
+/evidence/
+# 运行态清单是提交外的事实件；它记录的 HEAD 必须等于生成时的 HEAD
+STATE-MANIFEST.json
+# Rust 工具：源码入仓，构建产物不入
+native/*/target/
+/bin/*.exe
+dist/
+
+# 面板只读快照（本机产物，不入库）
+.snapshots/
+
+# 本机映射（含盘符/家目录）只入 example，不入库
+/config/agent-roots.json
+/config/adapters.json
+/config/harnesses/workbuddy.json
+/config/mesh-watches.json
+/data/bootstrap.json

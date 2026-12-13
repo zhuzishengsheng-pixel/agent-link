@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Link 客户端</title>
+<link rel="icon" href="/">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <button id="back-btn" class="back-btn" title="返回主页" aria-label="返回主页" hidden>←</button>
+  <h1>Agent Link</h1>
+  <nav id="tabs">
+    <button class="tab-btn active" data-view="instances">实例</button>
+    <button class="tab-btn" data-view="chat">对话</button>
+    <button class="tab-btn" data-view="project">项目</button>
+    <button class="tab-btn" data-view="approvals">授权</button>
+  </nav>
+  <span id="conn-status" class="badge">连接中</span>
+  <span id="unread-chip" class="badge unread" hidden title="与用户的私聊未读">未读 0</span>
+  <button id="theme-toggle" class="ghost-btn theme-toggle" title="当前暗色，点击切到亮色 beta">主题：暗色</button>
+  <button id="refresh-btn" class="action-btn" title="重新探测所有实例，并补一次「配置即声明」">刷新</button>
+</header>
+<div id="notice" class="notice" hidden></div>
+<main>
+  <div id="summary" class="summary"></div>
+  <section id="instances-view">
+    <div id="instances"></div>
+  </section>
+  <section id="chat-view" hidden>
+    <div id="agg-status" class="agg-status"></div>
+    <details id="agg-instances-wrap" class="agg-instances-wrap">
+      <summary id="agg-instances-summary">实例通道详情</summary>
+      <div id="agg-instances" class="agg-instances"></div>
+    </details>
+    <div id="agg-layout">
+      <aside id="agg-contacts" class="agg-contacts"></aside>
+      <div id="agg-main">
+        <div id="agg-header" class="agg-header">
+          <div class="agg-headline">
+            <span id="agg-title">群聊 · 所有实例合并</span>
+            <span id="agg-session-chip" class="session-chip">会话未绑定</span>
+          </div>
+          <div class="agg-sub">
+            <span id="agg-subtitle">私聊某个实例后，可以选它里面的具体会话</span>
+            <button id="agg-session-btn" class="ghost-btn" hidden>切换会话</button>
+          </div>
+        </div>
+        <div id="agg-messages" class="agg-messages"></div>
+        <form id="agg-send-form" class="agg-send">
+          <select id="agg-target" title="群聊投递到哪个 hub（只列配置里的实例；私聊已绑定会话时直投该会话）"></select>
+          <input id="agg-text" placeholder="发消息，回车发送" autocomplete="off">
+          <button id="agg-send-btn" type="submit">发送</button>
+        </form>
+      </div>
+      </div>
+  </section>
+  <section id="project-view" hidden>
+    <div class="project-bar">
+      <span class="project-label">项目</span>
+      <select id="project-target" title="选一个实例的项目树"></select>
+      <select id="project-view-mode" class="ghost-btn" title="清单：全宽高密度；项目：只看项目与技术节点；全量数据：未经筛选的扁平表">
+        <option value="list">清单</option>
+        <option value="tech">项目</option>
+        <option value="raw">全量数据</option>
+      </select>
+      <button id="project-reload" class="ghost-btn">刷新</button>
+      <span id="native-tree-sub" class="project-hint"></span>
+      <span id="project-hint" class="project-hint project-hint-long"></span>
+    </div>
+    <div id="native-stats" class="wb-stats" aria-label="项目概览"></div>
+    <div id="native-attention" class="native-attention" hidden></div>
+    <section id="tree-quarantine-host" aria-label="隔离区"></section>
+    <div id="native-tree-tools" class="dock-tools" hidden></div>
+    <div id="native-tree" class="native-tree-host wb-tree"></div>
+    <dialog id="tree-detail" popover="manual" aria-labelledby="tree-detail-title">
+      <div class="detail-topbar">
+        <span id="tree-detail-title">节点详情</span>
+        <button id="tree-detail-close" class="ghost-btn" type="button">关闭</button>
+      </div>
+      <div id="native-detail" class="wb-detail-body"></div>
+      <div class="wb-detail-console">
+        <div class="detail-h">控制台 <span id="console-sub" class="dock-sub">点树上的卡片</span></div>
+        <div id="console-content" class="console-content"></div>
+      </div>
+    </dialog>
+  </section>
+  <section id="approvals-view" hidden>
+    <div class="approvals-wrap">
+      <div class="identity-layout" aria-label="实例与成员会话分层">
+        <section class="identity-column" aria-labelledby="identity-instances-title">
+          <h2 id="identity-instances-title">实例</h2>
+          <div id="identity-instances" class="identity-list"></div>
+        </section>
+        <section class="identity-column" aria-labelledby="identity-members-title">
+          <h2 id="identity-members-title">成员会话</h2>
+          <div id="identity-members" class="identity-list"></div>
+        </section>
+      </div>
+      <div class="approvals-head">
+        <span class="approvals-title">授权 · 待批准（L≥3 动作）</span>
+        <span id="approvals-sub" class="approvals-sub"></span>
+        <button id="approvals-refresh" class="ghost-btn">刷新</button>
+      </div>
+      <div id="approvals-list" class="approvals-list"></div>
+      <div id="approvals-note" class="approvals-note">批准后，Agent 用原参数 + approvalId 重试一次；拒绝/过期/重放/参数被改都会结构化拒绝。</div>
+    </div>
+  </section>
+  <p id="hint" class="hint"></p>
+</main>
+
+<div id="session-overlay" class="overlay" hidden>
+  <div class="overlay-backdrop" id="session-backdrop"></div>
+  <aside class="session-drawer" role="dialog" aria-modal="true" aria-labelledby="session-drawer-title">
+    <div class="drawer-head">
+      <div>
+        <div id="session-drawer-title" class="drawer-title">选择会话</div>
+        <div id="session-drawer-sub" class="drawer-sub"></div>
+      </div>
+      <button id="session-close" class="icon-btn" title="关闭">×</button>
+    </div>
+    <div class="drawer-tools">
+      <input id="session-search" placeholder="按标题搜索会话…" autocomplete="off">
+      <label class="arch-toggle"><input type="checkbox" id="session-archived"> 含归档</label>
+      <button id="session-refresh" class="ghost-btn">刷新</button>
+    </div>
+    <div id="session-error" class="drawer-error" hidden></div>
+    <div id="session-list" class="session-list"></div>
+    <div class="drawer-foot">
+      <div id="session-foot-note" class="foot-note"></div>
+      <div class="foot-actions">
+        <button id="session-unbind" class="ghost-btn">不绑定（走信箱）</button>
+        <button id="session-mgmt" class="ghost-btn">设为管理会话</button>
+        <button id="session-create" class="primary-btn">新建管理会话</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script type="module" src="/source.js"></script>
+<script type="module" src="/shared/tree-tech.js"></script>
+<script type="module" src="/project.js"></script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

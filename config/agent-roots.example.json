@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "note": "Agent 专属根目录声明（P0）。file-events.mjs 只承认这份清单里列出的根：不在清单内的路径一律拒绝记账，模块不会自动扫描、也不会自己新增条目。改本文件等于改授权目录清单，须由用户/管理方明示。路径解析优先级 env > anchor > path；path 是这台机器当前的映射，仅作兜底与人读，与解析结果不一致时批次快照会标 pathDrift:true（脱本地化在 P3 做逻辑根解析器）。",
+  "anchors": {
+    "repo": "本仓库目录（file-events.mjs 所在位置）",
+    "ccwork": "本仓库的上一级，即 CC_work",
+    "agentHome": "$AGENT_LINK_HOME，未设置时是 ~/.agent-link"
+  },
+  "policies": {
+    "material": "有长期价值的材料/代码/交付物：可按需记内容 hash",
+    "scratch": "过程/临时物：默认只记 path+bytes+mtime，不记内容 hash",
+    "runtime": "常驻服务的运行数据（日志、信箱、状态）：只记元数据，绝不读内容"
+  },
+  "roots": [
+    {
+      "id": "ccwork",
+      "policy": "material",
+      "anchor": "ccwork",
+      "relative": ".",
+      "path": "<AGENT_CONTENT_ROOT>/CC_work",
+      "note": "CC_work 共享工作目录（全部纳入）。用户 2026-12-10 明示：所有本地 Agent 做的事情都要纳入管理，不留例外。子目录的细粒度策略由具体批次声明时选择。"
+    },
+    {
+      "id": "agent-link-repo",
+      "policy": "material",
+      "path": "<AGENT_CONTENT_ROOT>/CC_work/agent-link",
+      "anchor": "repo",
+      "relative": ".",
+      "note": "Agent Link 代码仓库本体；git 已是它的版本真源，manifest 只补批次归属。"
+    },
+    {
+      "id": "ccwork-handover",
+      "policy": "material",
+      "path": "<AGENT_CONTENT_ROOT>/CC_work/handover",
+      "anchor": "ccwork",
+      "relative": "handover",
+      "note": "交接包、验收证据、只读保全快照。含 checkpoints/ 与 wsindex 每日索引产物目录（handover/wsindex）——后者是索引数据，批次声明本根时只记账元数据，不触发扫描。"
+    },
+    {
+      "id": "ccwork-tmp",
+      "policy": "scratch",
+      "path": "<AGENT_CONTENT_ROOT>/CC_work/tmp",
+      "anchor": "ccwork",
+      "relative": "tmp",
+      "note": "各执行批次的工作区（本批 status.json 就在这里）。收尾按纪律二清理，所以这里的条目允许随文件消失而只剩历史。"
+    },
+    {
+      "id": "ccwork-reverse-20261101",
+      "policy": "material",
+      "path": "<AGENT_CONTENT_ROOT>/CC_work/reverse-20261101",
+      "anchor": "ccwork",
+      "relative": "reverse-20261101",
+      "note": "桥/逆向工程源码与备份。"
+    },
+    {
+      "id": "agent-home",
+      "policy": "runtime",
+      "path": "<USERPROFILE>/.agent-link",
+      "env": "AGENT_LINK_HOME",
+      "anchor": "agentHome",
+      "note": "Agent home：registry.json、mailbox/*.jsonl、projects/、以及 project-tree（= TREE_HOME 本体）。注意两处重叠：信箱可能含敏感正文、TREE_HOME 自身在写；本清单只允许被显式声明进批次，不自动纳入，manifest 永远只存路径与元数据、不存内容。"
+    },
+    {
+      "id": "f-qoderwake",
+      "policy": "runtime",
+      "path": "<QODER_HOME>/QoderWake",
+      "note": "离线唤醒词应用目录（单目录应用：脚本 + 看板 + 备份 + 日志），常驻服务。"
+    },
+    {
+      "id": "f-d-temp-archive-20261120",
+      "policy": "scratch",
+      "path": "F:/D-Temp-archive-20261120",
+      "note": "2026-11-20 D 盘满时从临时区搬出的 .tmp.* 归档（webm/node/wasm/riv 等），属可清理过程物。"
+    },
+    {
+      "id": "g-d-archive-20261120",
+      "policy": "material",
+      "path": "G:/D-archive-20261120",
+      "note": "2026-11-20 从 D 盘归档的真实资料目录（BaiduNetdiskDownload、dxgwork），不是临时物，按材料级对待。"
+    }
+  ],
+  "exampleNote": "示例配置：复制为同名文件后，把 <...> 占位换成本机真实路径。本文件不含任何本机路径，可安全入库。"
+}

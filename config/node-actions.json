@@ -1,0 +1,9 @@
+[
+  {
+    "id": "wsindex.status",
+    "title": "查看磁盘卫生状态",
+    "impl": "wsindexStatus",
+    "match": { "nodeId": "p:磁盘卫生-disk-wsindex", "titleRe": "磁盘卫生|wsindex" },
+    "timeoutMs": 5000
+  }
+]

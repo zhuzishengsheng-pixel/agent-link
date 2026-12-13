@@ -1,0 +1,26 @@
+{
+  "schema": "agent-link-app-instances-v1",
+  "note": "客户端实例清单（人可编辑）。transport: local=本机面板；ssh=由客户端自己建 SSH 本地转发（只绑 127.0.0.1）。remote 是远端服务端口，local 是本机转发端口（可留空/被占时客户端自动挑空闲口）。加实例=复制一段改 name/label/target/端口，存盘后刷新客户端页面即可。权威 hub+项目树在远端（agents 注册处），本机默认只是客户端视图；本机 local 条目是可选 dev 实例，非权威、只读为主。",
+  "registrySource": "",
+  "default": "linux",
+  "instances": {
+    "local": {
+      "label": "本机 agent-link",
+      "kind": "agent-link",
+      "transport": "local",
+      "panel": { "host": "127.0.0.1", "port": 18890 },
+      "hub": { "host": "127.0.0.1", "port": 8791 },
+      "note": "本机 dev 实例（非权威，仅供本机开发；写入只落在本机 TREE_HOME，不同步权威树）"
+    },
+    "linux": {
+      "label": "Linux 远端（oldzhusheng）",
+      "kind": "agent-link",
+      "transport": "ssh",
+      "ssh": { "bin": "ssh", "target": "oldzhusheng" },
+      "remote": { "panelPort": 8790, "hubPort": 8791 },
+      "local": { "panelPort": 28790, "hubPort": 28791 },
+      "autoConnect": true,
+      "note": "权威 hub + 项目树（agents 注册处）。客户端默认连这里；通道由客户端维护：ssh -N -L 127.0.0.1:28790:127.0.0.1:8790（另加 hub 8791）。断开按退避自动重连。远端 8790 ≠ 本机 18890：本机 panel 是 18890，8790 只作为远端机器上的目标端口存在。"
+    }
+  }
+}

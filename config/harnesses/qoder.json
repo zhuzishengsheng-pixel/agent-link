@@ -1,0 +1,33 @@
+{
+  "schema": "agent-link-harness-v1",
+  "id": "qoder",
+  "displayName": "Qoder",
+  "verification": "verified",
+  "match": { "kinds": ["qoder"], "names": ["win-main", "win-sec", "linux"] },
+  "transports": [
+    {
+      "id": "bridge",
+      "type": "http-inject",
+      "priority": 100,
+      "capabilities": ["discover", "wake", "deliver", "cancel"],
+      "endpoint": {
+        "host": "127.0.0.1",
+        "portEnv": "QODER_BRIDGE_PORT",
+        "path": "/inject",
+        "configPath": "bridge-config.json"
+      },
+      "probe": { "kind": "http", "path": "/health", "timeoutMs": 3000 },
+      "auth": { "kind": "derived-token" },
+      "metadata": { "adapter": "qoder-bridge" },
+      "notes": "Qoder desktop session bridge. Actual port/session comes from the per-instance bridge config; this manifest names the contract, not a fixed port."
+    },
+    {
+      "id": "mailbox",
+      "type": "file-pull",
+      "priority": 10,
+      "capabilities": ["deliver", "observe", "ack"],
+      "metadata": { "adapter": "mailbox" },
+      "notes": "Agent Link mailbox. Wake is provided by mail-waker when a bridge exists; without it this is pull-only."
+    }
+  ]
+}

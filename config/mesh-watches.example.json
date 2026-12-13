@@ -1,0 +1,8 @@
+{
+  "schema": "agent-link-mesh-watches-v1",
+  "exampleNote": "示例：复制为 mesh-watches.json 后按本机情况填写。dir/endpointFile 支持 ~ 展开；端口是本机实例桥的端口，不确定就删掉 port 字段。",
+  "watches": [
+    { "name": "<实例名>", "dir": "~/.<该实例的数据目录>/session-bridge", "kind": "local-app", "port": 47900 },
+    { "name": "<文件型实例>", "dir": "~/.<该实例的数据目录>/wbipc", "kind": "file", "endpointFile": "~/.<该实例的数据目录>/wbipc/endpoint.json" }
+  ]
+}

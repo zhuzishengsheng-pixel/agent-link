@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "note": "索引/基线专用根声明（P1-A）。这份文件不扩大授权目录：它只能引用 config/agent-roots.json 里已声明的根 id，解析后的目录必须落在该声明根之内；引用未声明的 id 或越出声明根一律拒绝（index-baseline.mjs 校验）。它做的事是反向的——从『可基线目录』里收窄：P0 声明的根不等于都值得做一次性基线。改本文件同样属于改授权目录，须由用户/管理方明示。",
+  "roots_config": "config/agent-roots.json",
+  "runtime_dirs": {
+    "tree-home": {
+      "reason": "TREE_HOME＝项目/轮次/任务树真源（tree.mjs treeHome()：$AGENT_LINK_TREE_HOME，否则 $AGENT_LINK_HOME/project-tree）。活树写者高频改写它，P0 账本也落在它底下的 agent-file-events/；当普通 material 扫进索引等于让索引去吃一个一直在变的 git 工作区。任务树由 git 背书，不需要基线。",
+      "fallback_relative": "project-tree"
+    },
+    "mailbox": {
+      "reason": "信箱＝Agent 间消息投递真源（mailbox.mjs mailboxDir()＝$AGENT_LINK_HOME/mailbox），正文可能敏感、且随投递追加改写。它的内容由 mailbox/ledger 层自己负责，不进索引；基线只允许留路径级元数据都不行——整目录排除。",
+      "fallback_relative": "mailbox"
+    }
+  },
+  "baseline": {
+    "eligible": [
+      {
+        "root": "agent-link-repo",
+        "reason": "Agent Link 代码本体；git 是版本真源，基线补的是『这一版磁盘上到底有什么』。"
+      },
+      {
+        "root": "ccwork-handover",
+        "reason": "交接包与验收证据。注意两个索引产物目录（每日 handover/wsindex、手动 handover/wsindex-manual）由 index-local 的 NEVER_SCANNED 强制整目录排除，不在这份清单里重复声明。"
+      },
+      {
+        "root": "ccwork-reverse-20261101",
+        "reason": "桥/逆向工程源码与备份，长期材料。"
+      },
+      {
+        "root": "agent-home",
+        "exclude": [
+          "tree-home",
+          "mailbox"
+        ],
+        "reason": "Agent home 的登记面（registry.json、projects/、log/、run/ 等）需要一次性基线才好对 orphan；但其中 TREE_HOME 与信箱是自改写的真源，必须拆出去（见 exclude）。本根是 runtime：只做路径级元数据盘点，不读正文（index-baseline 会把它加进 refs.exclude_prefixes）。"
+      }
+    ],
+    "not_eligible": [
+      {
+        "root": "ccwork-tmp",
+        "reason": "scratch：各批次过程区，收尾按纪律二清理。扫进一次性基线只会让后面的正常删除全变成 orphan 噪声。"
+      },
+      {
+        "root": "f-qoderwake",
+        "reason": "另一个常驻应用（离线唤醒词）的 runtime 目录，不由 Agent Link 索引层拥有，P1-A 不扩面。"
+      },
+      {
+        "root": "f-d-temp-archive-20261120",
+        "reason": "scratch：D 盘满时搬出来的 .tmp.* 归档，属可清理过程物。"
+      },
+      {
+        "root": "g-d-archive-20261120",
+        "reason": "外部归档区：只进不出、不由本仓库批次产生；要不要基线留给管理方裁定，P1-A 不自作主张纳入。"
+      }
+    ]
+  }
+}

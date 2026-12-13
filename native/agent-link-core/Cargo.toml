@@ -1,0 +1,31 @@
+[package]
+name = "agent-link-core"
+version = "0.1.0"
+edition = "2021"
+description = "agent-link 的核心：mailbox / state / usage / supervise，单文件二进制，不依赖 node 或 python"
+
+[[bin]]
+name = "agent-link-core"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+fs2 = "0.4"
+sha2 = "0.10"
+
+# Windows：直接链系统自带的 winsqlite3.dll。
+# 理由：本机没有 MSVC，也没装 MinGW，bundled 会把 sqlite3.c 一起编译、需要 C 编译器。
+# 用系统库既免掉 C 工具链，二进制也更小。代价是依赖 Windows 自带的 SQLite 版本。
+[target.'cfg(windows)'.dependencies]
+rusqlite = { version = "0.32", features = ["bundled-windows"] }
+
+# 其他平台：bundled（Linux/macOS 通常自带 cc，把 SQLite 编进去保证一致）
+[target.'cfg(not(windows))'.dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"
+codegen-units = 1

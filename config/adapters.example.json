@@ -1,0 +1,21 @@
+{
+  "schema": "agent-link-adapters-v1",
+  "note": "能力分级：inject（桥/活会话）> cli（可续会话）> pull（link_wait）。未知 harness 默认 pull。",
+  "workbuddy": {
+    "delivery": [
+      "live-gateway",
+      "cli",
+      "mailbox-queue"
+    ],
+    "cli": {
+      "path": "<WORKBUDDY_HOME>/resources/app.asar.unpacked/cli/dist/codebuddy-lite-wb.mjs",
+      "printFlag": "-p",
+      "resumeFlag": "-r",
+      "recentFlag": "-c",
+      "mcpConfigFlag": "--mcp-config",
+      "timeoutMs": 180000,
+      "costNote": "每次运行消耗 WorkBuddy 额度；只在网关投不进时触发，单飞锁。"
+    }
+  },
+  "exampleNote": "示例配置：复制为同名文件后，把 <...> 占位换成本机真实路径。本文件不含任何本机路径，可安全入库。"
+}

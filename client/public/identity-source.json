@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "kind": "identity-source-snapshot",
+  "generatedAt": "2026-11-29T11:47:23.028Z",
+  "treeHome": {
+    "path": "<TREE_HOME>",
+    "status": "ok",
+    "git": {
+      "available": true,
+      "head": "c1554a979c30ee9acde0c0536513902383ccd3b4",
+      "short": "c1554a9",
+      "subject": "tree: 270 节点 @ 2026-11-25T17:15:30.473Z"
+    },
+    "tree": {
+      "source": "HEAD:tree.json",
+      "path": "<TREE_HOME>/tree.json",
+      "bytes": 556707,
+      "sha256": "81165dac12b78ee544c74adc475695f19c91e186a63721e80a539a317a167b46",
+      "seq": 69,
+      "rev": 2,
+      "generatedAt": "2026-11-25T17:15:30.473Z",
+      "nodeCount": 270,
+      "projectCount": 19,
+      "contributors": {
+        "win-main": {
+          "nodes": 73,
+          "projects": 3,
+          "projectIds": [
+            "p:跨端桥-w4",
+            "p:opm-eopm-视频",
+            "p:ima-human-writing"
+          ]
+        },
+        "win-sec": {
+          "nodes": 103,
+          "projects": 5,
+          "projectIds": [
+            "p:日报-daily",
+            "p:磁盘卫生-disk-wsindex",
+            "p:读书-reading",
+            "p:跨端桥-w4",
+            "p:日报-唤醒链"
+          ]
+        },
+        "linux": {
+          "nodes": 30,
+          "projects": 1,
+          "projectIds": [
+            "p:读书-reading"
+          ]
+        },
+        "workbuddy": {
+          "nodes": 9,
+          "projects": 0,
+          "projectIds": []
+        }
+      },
+      "rule": "assignee ∪ createdBy ∪ verifier ∪ provenance（递归叶子；actor 大小写不敏感子串；按节点 id 去重）"
+    },
+    "worktree": {
+      "bytes": 556707,
+      "sha256": "81165dac12b78ee544c74adc475695f19c91e186a63721e80a539a317a167b46",
+      "byteEqual": true
+    }
+  },
+  "registry": {
+    "path": "<AGENT_LINK_HOME>/registry.json",
+    "found": true,
+    "bytes": 3793,
+    "sha256": "20c9839861a9178bad869e2a9bcec0089d3020b0b7c6b567faa55e2da7575f2f",
+    "instances": [
+      {
+        "name": "win-sec",
+        "displayName": "WIN-SEC",
+        "kind": "qoder",
+        "capabilities": [
+          "coding"
+        ],
+        "reach": "stdio:mcp-server",
+        "port": null,
+        "reportedAt": "2026-11-28T12:38:35.427Z",
+        "source": "mcp-register",
+        "identitySchema": null
+      },
+      {
+        "name": "workbuddy",
+        "displayName": "workbuddy",
+        "kind": "workbuddy",
+        "capabilities": [],
+        "reach": "stdio:mcp-server",
+        "port": null,
+        "reportedAt": "2026-11-12T06:17:28.613Z",
+        "source": "mcp-register",
+        "identitySchema": null
+      },
+      {
+        "name": "win-main",
+        "displayName": "WIN-MAIN",
+        "kind": "qoder",
+        "capabilities": [],
+        "reach": "stdio:mcp-server",
+        "port": null,
+        "reportedAt": "2026-11-28T12:38:40.734Z",
+        "source": "mcp-register",
+        "identitySchema": 1
+      }
+    ],
+    "members": [
+      {
+        "memberId": "agent-link-p1-main",
+        "instance": "win-main",
+        "displayName": "Agent Link 管理主导（接 MAIN 工作链·对用户交接）",
+        "kind": "qoder",
+        "role": "member",
+        "capabilities": [
+          "coordination",
+          "review",
+          "local-ops",
+          "management-lead"
+        ],
+        "reach": "qoder-session:3bf3241a-2e47-5a24-a422-6a6a3a6ec61d",
+        "sessionId": "3bf3241a-2e47-5a24-a422-6a6a3a6ec61d",
+        "wakeTarget": "3bf3241a-2e47-5a24-a422-6a6a3a6ec61d",
+        "sessions": {
+          "3bf3241a-2e47-5a24-a422-6a6a3a6ec61d": {
+            "sessionId": "3bf3241a-2e47-5a24-a422-6a6a3a6ec61d",
+            "epoch": null,
+            "capabilities": [
+              "coordination",
+              "review",
+              "local-ops",
+              "management-lead"
+            ],
+            "wakeTarget": "3bf3241a-2e47-5a24-a422-6a6a3a6ec61d",
+            "registeredAt": "2026-11-25T14:15:18.677Z",
+            "updatedAt": "2026-11-26T20:27:19.408Z"
+          }
+        },
+        "appInstall": "Qoder.exe",
+        "reportedAt": "2026-11-26T20:27:19.407Z",
+        "source": "mcp-register",
+        "migratedAt": "2026-11-29T11:42:27.639Z",
+        "migratedFrom": "instances.agent-link-p1-main"
+      }
+    ],
+    "legacyAliases": [
+      "agent-link-p1-main"
+    ]
+  },
+  "machineIdentity": {
+    "name": "WIN-MAIN",
+    "instance": "win-main",
+    "treeSource": "local",
+    "note": "WIN-MAIN 是本机实例身份；local 是同一机器上的 TREE_HOME 树源。"
+  }
+}

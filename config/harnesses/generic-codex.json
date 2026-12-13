@@ -1,0 +1,32 @@
+{
+  "schema": "agent-link-harness-v1",
+  "id": "generic-codex",
+  "displayName": "Generic Codex (synthetic fixture)",
+  "verification": "unverified",
+  "match": {
+    "kinds": ["generic-codex"],
+    "env": ["GENERIC_CODEX_INSTANCE_NAME"],
+    "commands": ["GenericCodex.exe"]
+  },
+  "onboarding": {
+    "appInstall": "GenericCodex.exe",
+    "kind": "generic-codex",
+    "displayName": "Generic Codex",
+    "instanceNameEnv": "GENERIC_CODEX_INSTANCE_NAME",
+    "sessionIdEnv": "GENERIC_CODEX_SESSION_ID",
+    "sessionEnv": "GENERIC_CODEX_SESSION",
+    "wakeTargetEnv": "GENERIC_CODEX_WAKE_TARGET"
+  },
+  "transports": [
+    {
+      "id": "mailbox",
+      "type": "file-pull",
+      "priority": 0,
+      "capabilities": ["deliver", "observe", "ack"],
+      "metadata": { "adapter": "mailbox" },
+      "notes": "Synthetic onboarding fixture only. It proves manifest-only matching and default registration; it does not claim a real Codex transport or wake capability."
+    }
+  ],
+  "metadata": { "syntheticFixture": true },
+  "notes": "Synthetic fixture for generic harness onboarding tests. No product-specific branch exists in the core."
+}

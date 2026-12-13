@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-link.local/schema/harness-manifest-v1.json",
+  "title": "Agent Link Harness Manifest v1",
+  "description": "Declares how Agent Link can reach one harness. Product behavior stays behind this contract; adding a harness is adding or probing a manifest, not editing the core.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "displayName", "transports"],
+  "properties": {
+    "schema": { "const": "agent-link-harness-v1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Stable harness id, lowercase ASCII; never a version number."
+    },
+    "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "verification": {
+      "type": "string",
+      "enum": ["verified", "unverified", "manual"],
+      "default": "unverified",
+      "description": "verified = a real entry was exercised; unverified = manifest exists but no real entry proven; manual = no automated entry."
+    },
+    "role": {
+      "type": "string",
+      "enum": ["super_agent", "member"],
+      "description": "Optional per-harness default role for instances that do not set registry instances.<name>.role. Registry wins on conflict."
+    },
+    "onboarding": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional stdio startup registration defaults. Explicit environment values win; a missing sessionId never creates a synthetic session.",
+      "properties": {
+        "appInstall": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "minLength": 1 },
+        "displayName": { "type": "string", "minLength": 1 },
+        "instanceNameEnv": { "type": "string", "minLength": 1 },
+        "sessionIdEnv": { "type": "string", "minLength": 1 },
+        "sessionEnv": { "type": "string", "minLength": 1 },
+        "wakeTargetEnv": { "type": "string", "minLength": 1 }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional hints used only to choose a manifest for a registered instance. Core falls back to generic-pull when nothing matches.",
+      "properties": {
+        "kinds": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+        "names": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+        "env": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+        "commands": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+        "files": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+      }
+    },
+    "transports": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "capabilities"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
+          "type": {
+            "type": "string",
+            "enum": ["http-inject", "http-api", "mcp", "cli", "file-pull", "room-pull", "manual"]
+          },
+          "priority": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 0 },
+          "capabilities": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": ["discover", "wake", "launch", "deliver", "observe", "ack", "cancel", "stream", "resume"]
+            }
+          },
+          "endpoint": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "host": { "type": "string", "minLength": 1 },
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+              "portEnv": { "type": "string", "minLength": 1 },
+              "url": { "type": "string", "minLength": 1 },
+              "path": { "type": "string", "minLength": 1 },
+              "configPath": { "type": "string", "minLength": 1 }
+            }
+          },
+          "command": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["bin"],
+            "properties": {
+              "bin": { "type": "string", "minLength": 1 },
+              "args": { "type": "array", "items": { "type": "string" } },
+              "env": { "type": "object", "additionalProperties": { "type": "string" } },
+              "cwd": { "type": "string" },
+              "timeoutMs": { "type": "integer", "minimum": 100, "maximum": 600000 }
+            }
+          },
+          "probe": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "enum": ["http", "command", "file", "none"] },
+              "path": { "type": "string" },
+              "target": { "type": "string" },
+              "timeoutMs": { "type": "integer", "minimum": 100, "maximum": 60000 }
+            }
+          },
+          "auth": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "enum": ["none", "derived-token", "env", "external"] },
+              "env": { "type": "string", "minLength": 1 }
+            }
+          },
+          "notes": { "type": "string", "maxLength": 500 },
+          "metadata": { "type": "object" }
+        }
+      }
+    },
+    "notes": { "type": "string", "maxLength": 1000 },
+    "metadata": { "type": "object" }
+  }
+}

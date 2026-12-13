@@ -1,0 +1,20 @@
+{
+  "schema": "agent-link-harness-v1",
+  "id": "kimi-code",
+  "displayName": "Kimi Code",
+  "verification": "unverified",
+  "match": { "kinds": ["kimi-code", "kimicode", "kimi"] },
+  "transports": [
+    {
+      "id": "manual-entry",
+      "type": "manual",
+      "priority": 0,
+      "capabilities": [],
+      "notes": "No verified CLI/MCP/inject entry yet. Probe first; do not assume a capability."
+    }
+  ],
+  "metadata": {
+    "probeOrder": ["cli", "mcp", "http-api", "file-pull"],
+    "status": "placeholder"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "agent-link-harness-v1",
+  "id": "pi",
+  "displayName": "Pi",
+  "verification": "unverified",
+  "match": { "kinds": ["pi"] },
+  "transports": [
+    {
+      "id": "manual-entry",
+      "type": "manual",
+      "priority": 0,
+      "capabilities": [],
+      "notes": "No verified entry yet. Keep manual until a real CLI/MCP/inject path is tested."
+    }
+  ],
+  "metadata": {
+    "probeOrder": ["cli", "mcp", "http-api", "file-pull"],
+    "status": "placeholder"
+  }
+}

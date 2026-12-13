@@ -1,0 +1,20 @@
+{
+  "extensionId": "agent-link-wb-bridge",
+  "version": "0.0.1",
+  "kind": "platform",
+  "grantedPermissions": [
+    "conversations.sendPrompt",
+    "conversations.get",
+    "conversations.list",
+    "conversations.requests",
+    "conversations.requestEntries"
+  ],
+  "grantedEvents": [
+    "wb:conversation:timelineEvent"
+  ],
+  "processPolicy": {
+    "server": "fork",
+    "renderer": "iframe"
+  },
+  "status": "active"
+}

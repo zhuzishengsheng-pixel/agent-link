@@ -1,0 +1,21 @@
+{
+  "schema": "agent-link-harness-v1",
+  "id": "antigravity",
+  "displayName": "Google Antigravity",
+  "verification": "unverified",
+  "match": { "kinds": ["antigravity", "google-antigravity"] },
+  "transports": [
+    {
+      "id": "manual-entry",
+      "type": "manual",
+      "priority": 0,
+      "capabilities": [],
+      "notes": "No verified MCP/CLI/inject entry yet. Probe before enabling wake/cancel; do not fall back to UI automation."
+    }
+  ],
+  "metadata": {
+    "probeOrder": ["mcp", "cli", "http-api", "file-pull"],
+    "status": "placeholder"
+  },
+  "notes": "Registered identity only. A verified transport must be added after real probing."
+}

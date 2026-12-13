@@ -1,0 +1,362 @@
+{
+  "schema": "agent-link-harness-v1",
+  "id": "workbuddy",
+  "displayName": "WorkBuddy",
+  "verification": "verified",
+  "metadata": {
+    "guardians": [
+      {
+        "name": "wb-notify",
+        "script": "wb-notify.mjs",
+        "pidfile": "run/wb-notify.pid",
+        "ownsWake": true,
+        "note": "WorkBuddy 唤醒归该守护；通用 waker 对该实例只审计 wake_unsupported，不双唤醒"
+      }
+    ],
+    "contentRoots": [
+      {
+        "id": "workbuddy-home",
+        "path": "<USERPROFILE>\\.workbuddy",
+        "instance": "workbuddy",
+        "manifest": "imported-workbuddy-active.jsonl",
+        "new_file_policy": "pending",
+        "target_prefix": "instances/workbuddy/workbuddy/home",
+        "suggested_prefix": "workbuddy/home",
+        "exclude_directories": {
+          "skills": {
+            "category": "cache",
+            "reason": "installed-capability",
+            "prune": true
+          },
+          "mods-store": {
+            "category": "cache",
+            "reason": "installed-capability",
+            "prune": true
+          },
+          "logs": {
+            "category": "temp",
+            "reason": "runtime-log",
+            "prune": true
+          },
+          "cache": {
+            "category": "cache",
+            "reason": "runtime-cache",
+            "prune": true
+          },
+          "browser-runtime": {
+            "category": "temp",
+            "reason": "runtime-binary",
+            "prune": true
+          },
+          "native-runtimes": {
+            "category": "temp",
+            "reason": "runtime-binary",
+            "prune": true
+          },
+          "binaries": {
+            "category": "build",
+            "reason": "runtime-binary",
+            "prune": true
+          },
+          "security": {
+            "category": "secret",
+            "reason": "security-store",
+            "prune": true
+          },
+          "connectors": {
+            "category": "secret",
+            "reason": "connector-credential-store",
+            "prune": true
+          },
+          "plugin-account-state": {
+            "category": "secret",
+            "reason": "account-credential-store",
+            "prune": true
+          }
+        },
+        "exclude_paths": [
+          {
+            "prefix": "workspace/sessions",
+            "category": "temp",
+            "reason": "nested-session-backup",
+            "prune": true
+          },
+          {
+            "prefix": "app/session",
+            "category": "secret",
+            "reason": "session-local-storage-network-cookies-and-lock-files",
+            "prune": true
+          },
+          {
+            "prefix": "plugins",
+            "category": "cache",
+            "reason": "installed-plugin-runtime",
+            "prune": true
+          },
+          {
+            "prefix": "traces",
+            "category": "temp",
+            "reason": "runtime-trace-output",
+            "prune": true
+          },
+          {
+            "prefix": "shell-snapshots",
+            "category": "temp",
+            "reason": "ephemeral-shell-snapshot-state",
+            "prune": true
+          },
+          {
+            "prefix": "file-tree-manifests",
+            "category": "cache",
+            "reason": "runtime-file-tree-cache",
+            "prune": true
+          },
+          {
+            "prefix": "storage",
+            "category": "secret",
+            "reason": "application-storage-may-contain-credentials",
+            "prune": true
+          },
+          {
+            "prefix": "extension-registry",
+            "category": "cache",
+            "reason": "extension-registry-cache",
+            "prune": true
+          },
+          {
+            "prefix": "connectors-marketplace-sources",
+            "category": "cache",
+            "reason": "marketplace-source-cache",
+            "prune": true
+          },
+          {
+            "prefix": "user-display",
+            "category": "cache",
+            "reason": "runtime-user-display-cache",
+            "prune": true
+          },
+          {
+            "prefix": "wbipc",
+            "category": "temp",
+            "reason": "interprocess-runtime-state",
+            "prune": true
+          },
+          {
+            "prefix": "diagnostics",
+            "category": "temp",
+            "reason": "runtime-diagnostic-output",
+            "prune": true
+          },
+          {
+            "prefix": "cli-env",
+            "category": "secret",
+            "reason": "cli-environment-may-contain-credentials",
+            "prune": true
+          },
+          {
+            "prefix": "agent-cli-prompt-vars",
+            "category": "secret",
+            "reason": "agent-cli-prompt-variables-may-contain-sensitive-values",
+            "prune": true
+          },
+          {
+            "prefix": "appearance-resources",
+            "category": "cache",
+            "reason": "runtime-appearance-resource-cache",
+            "prune": true
+          }
+        ]
+      },
+      {
+        "id": "workbuddy-onboarding",
+        "path": "<AGENT_CONTENT_ROOT>\\CC_work\\workbuddy-onboarding-20261104",
+        "instance": "workbuddy",
+        "manifest": "imported-workbuddy-active.jsonl",
+        "new_file_policy": "pending",
+        "target_prefix": "instances/workbuddy/workbuddy/project-content/workbuddy-onboarding-20261104",
+        "suggested_prefix": "workbuddy/project-content/workbuddy-onboarding-20261104"
+      },
+      {
+        "id": "workbuddy-video-takeover",
+        "path": "<AGENT_CONTENT_ROOT>\\CC_work\\workbuddy-video-takeover-20261104",
+        "instance": "workbuddy",
+        "manifest": "imported-workbuddy-active.jsonl",
+        "new_file_policy": "pending",
+        "target_prefix": "instances/workbuddy/workbuddy/project-content/workbuddy-video-takeover-20261104",
+        "suggested_prefix": "workbuddy/project-content/workbuddy-video-takeover-20261104"
+      }
+    ]
+  },
+  "onboarding": {
+    "appInstall": "WorkBuddy.exe",
+    "kind": "workbuddy",
+    "displayName": "WorkBuddy",
+    "instanceNameEnv": "AGENT_LINK_INSTANCE_NAME",
+    "sessionIdEnv": "AGENT_LINK_SESSION_ID",
+    "sessionEnv": "AGENT_LINK_SESSION",
+    "wakeTargetEnv": "AGENT_LINK_WAKE_TARGET"
+  },
+  "match": {
+    "kinds": [
+      "workbuddy",
+      "room-only"
+    ],
+    "names": [
+      "workbuddy"
+    ]
+  },
+  "transports": [
+    {
+      "id": "gateway",
+      "type": "http-api",
+      "priority": 100,
+      "capabilities": [
+        "discover",
+        "wake",
+        "deliver"
+      ],
+      "endpoint": {
+        "host": "127.0.0.1",
+        "portEnv": "WORKBUDDY_GATEWAY_PORT",
+        "path": "/api/message"
+      },
+      "probe": {
+        "kind": "http",
+        "path": "/health",
+        "timeoutMs": 3000
+      },
+      "auth": {
+        "kind": "external"
+      },
+      "metadata": {
+        "adapter": "wb-gateway",
+        "coordinate": true
+      },
+      "notes": "Dynamic sidecar data-pipe gateway discovered at runtime; the data pipe exists only while WorkBuddy has a live session, so pipe absence means no active session, not a broken route. wbipc endpoint.json is a guest handshake channel, not a message delivery route. CLI 仅声明、不参与 sendWithFallback；cold 兜底是 mailbox。"
+    },
+    {
+      "id": "cdp",
+      "type": "http-api",
+      "priority": 80,
+      "capabilities": [
+        "discover",
+        "deliver"
+      ],
+      "endpoint": {
+        "host": "127.0.0.1",
+        "port": 9223,
+        "path": "/json"
+      },
+      "probe": {
+        "kind": "none"
+      },
+      "auth": {
+        "kind": "none"
+      },
+      "metadata": {
+        "adapter": "wb-cdp",
+        "transport": "cdp",
+        "loopbackOnly": true,
+        "autoStart": true
+      },
+      "notes": "CDP 冷投（V1 已实测 22s/3.77 积分）：确保 WB 在跑；未运行则按 V1 固化参数启动 WorkBuddy.exe --remote-debugging-port=9223；已在跑但无 9223 一律 fail-closed（不杀/不重启）。只连 127.0.0.1:9223，不暴露局域网；严格匹配 WorkBuddy 页面，多页/无页失败；新建任务→contenteditable Input.insertText→Enter，文本只走 insertText；不自动重试。支持定向会话：conversation 标题按唯一精确/唯一前缀匹配 .conversation-item 后点击再注入，0/多命中 fail-closed（mock 验收，真实适配器验收待 MAIN）。"
+    },
+    {
+      "id": "cli",
+      "type": "cli",
+      "priority": 50,
+      "capabilities": [
+        "discover",
+        "observe",
+        "resume"
+      ],
+      "command": {
+        "bin": "node",
+        "args": [
+          "<WORKBUDDY_HOME>/resources/app.asar.unpacked/cli/dist/codebuddy-lite-wb.mjs"
+        ],
+        "timeoutMs": 180000
+      },
+      "metadata": {
+        "adapter": "wb-cli",
+        "continueRecent": true,
+        "resumeSession": true,
+        "wiring": "declared-only"
+      },
+      "notes": "declared-only：不声明 deliver，不进入 sendWithFallback 候选。机器本地路径来自 config/adapters.json，按主机替换；lite bundle 不能登录，本版本只保留命令声明与适配器，待 L2/L3 结论后再定。每次运行消耗 WorkBuddy 配额。"
+    },
+    {
+      "id": "mailbox",
+      "type": "file-pull",
+      "priority": 10,
+      "capabilities": [
+        "deliver",
+        "observe",
+        "ack"
+      ],
+      "metadata": {
+        "adapter": "mailbox",
+        "autoQueue": true
+      }
+    },
+    {
+      "id": "official-localassistant",
+      "type": "http-api",
+      "priority": 20,
+      "capabilities": [
+        "observe"
+      ],
+      "endpoint": {
+        "url": "https://www.workbuddy.cn",
+        "path": "/openapi/v2/localassistant"
+      },
+      "probe": {
+        "kind": "none"
+      },
+      "auth": {
+        "kind": "env",
+        "env": "WORKBUDDY_ACCESS_TOKEN"
+      },
+      "metadata": {
+        "adapter": "wb-official",
+        "transport": "localassistant",
+        "wiring": "declared-only"
+      },
+      "notes": "L1 官方 Open API Local Assistant（OAuth 2.1）。开放平台应用要求企业资质，个人无法注册（用户无企业主体），故默认不启用：不声明 deliver、不进入 sendWithFallback 候选，适配器与 router 分支保留。缺 token 时适配器返回 NO_TOKEN 且不发请求。优先级低于 CLI，让位给 L2/L3；永不由助手向用户索要 client_id/client_secret/access_token。"
+    },
+    {
+      "id": "official-cli",
+      "type": "cli",
+      "priority": 30,
+      "capabilities": [
+        "resume"
+      ],
+      "command": {
+        "bin": "codebuddy",
+        "args": [
+          "-p",
+          "{text}",
+          "--output-format",
+          "json",
+          "-y"
+        ],
+        "timeoutMs": 180000
+      },
+      "probe": {
+        "kind": "none"
+      },
+      "auth": {
+        "kind": "env",
+        "env": "CODEBUDDY_API_KEY"
+      },
+      "metadata": {
+        "adapter": "wb-official",
+        "transport": "cli",
+        "wiring": "declared-only"
+      },
+      "notes": "declared-only：不声明 deliver，不进入 sendWithFallback。官方 CodeBuddy CLI 无头模式：codebuddy -p <text> --output-format json -y [--resume]。<WORKBUDDY_HOME> 内置的是不能登录的 lite bundle，不是完整 CLI；凭据由用户自行管理，助手不得索要 CODEBUDDY_API_KEY。待 L2/L3 结论后再定。"
+    }
+  ],
+  "notes": "sendWithFallback 链：gateway(100) → cdp(80) → mailbox(10)。cdp 为零凭据冷/热通道（9223 仅本机）；cold 无 CDP 时兜底=邮箱排队。official-localassistant（L1，个人不可用需企业资质）、official-cli、cli 三条均为 declared-only，不参与自动投递。",
+  "exampleNote": "示例配置：复制为同名文件后，把 <...> 占位换成本机真实路径。本文件不含任何本机路径，可安全入库。"
+}

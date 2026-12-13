@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agent Link Bridge</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 13px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 0; padding: 12px; background: #1e1f22; color: #e6e6e6; }
+  h1 { font-size: 14px; margin: 0 0 8px; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  label { width: 88px; color: #9aa0a6; flex: none; }
+  input { flex: 1; min-width: 0; background: #2b2d31; color: #e6e6e6; border: 1px solid #3a3d42; border-radius: 4px; padding: 5px 7px; }
+  button { background: #3a6df0; color: #fff; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+  button.secondary { background: #3a3d42; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { padding: 6px 8px; border-radius: 4px; background: #2b2d31; margin: 8px 0; }
+  #status.ok { color: #7ee787; }
+  #status.bad { color: #ff7b72; }
+  #log { height: 180px; overflow: auto; background: #111214; border: 1px solid #2b2d31; border-radius: 4px; padding: 6px; font: 11px/1.4 Consolas, monospace; white-space: pre-wrap; }
+  .hint { color: #9aa0a6; font-size: 11px; margin: 4px 0 8px; }
+</style>
+</head>
+<body>
+  <h1>Agent Link Bridge（原型）</h1>
+  <div class="row"><label>Hub MCP</label><input id="hubUrl" value="http://127.0.0.1:18891/mcp/" /></div>
+  <div class="row"><label>Agent 名</label><input id="agentName" value="workbuddy-wb" /></div>
+  <div class="row">
+    <button id="start">启动</button>
+    <button id="stop" class="secondary" disabled>停止</button>
+    <button id="save" class="secondary">保存配置</button>
+  </div>
+  <div id="status">未启动</div>
+  <div class="hint">注入格式：别的 Agent 向 Agent 名发 <code>[wb:&lt;会话ID&gt;] 指令正文</code>，回复会以同样前缀送回发件人。</div>
+  <div class="row"><label>测试注入</label><input id="cid" placeholder="会话 ID" /></div>
+  <div class="row"><label></label><input id="text" placeholder="要发进 WorkBuddy 会话的文字" /></div>
+  <div class="row"><button id="inject">注入本机会话</button></div>
+  <div id="log"></div>
+
+<script src="../shared/core.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { bridge: null };
+  var cfgKey = 'agent-link-wb-bridge-config';
+
+  function log(line) {
+    var el = $('log');
+    el.textContent += new Date().toLocaleTimeString() + ' ' + line + '\n';
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function setStatus(text, ok) {
+    var el = $('status');
+    el.textContent = text;
+    el.className = ok === true ? 'ok' : ok === false ? 'bad' : '';
+  }
+
+  function loadCfg() {
+    try {
+      var c = JSON.parse(localStorage.getItem(cfgKey) || '{}');
+      if (c.hubUrl) $('hubUrl').value = c.hubUrl;
+      if (c.agentName) $('agentName').value = c.agentName;
+    } catch (e) {}
+  }
+
+  $('save').onclick = function () {
+    localStorage.setItem(cfgKey, JSON.stringify({ hubUrl: $('hubUrl').value.trim(), agentName: $('agentName').value.trim() }));
+    log('配置已保存');
+  };
+
+  $('start').onclick = function () {
+    if (!window.wb) { setStatus('未检测到宿主注入的 wb API（请在 WorkBuddy 扩展面板里打开本页）', false); return; }
+    if (!window.AgentLinkWbCore) { setStatus('core.js 未加载', false); return; }
+    var hubUrl = $('hubUrl').value.trim();
+    var agentName = $('agentName').value.trim();
+    localStorage.setItem(cfgKey, JSON.stringify({ hubUrl: hubUrl, agentName: agentName }));
+    var bridge = window.AgentLinkWbCore.createBridge({
+      wb: window.wb,
+      config: { hubUrl: hubUrl, agentName: agentName },
+      log: function (l) { log(l); setStatus('运行中', true); }
+    });
+    state.bridge = bridge;
+    $('start').disabled = true; $('stop').disabled = false;
+    setStatus('运行中', true);
+    bridge.start().catch(function (e) { log('start failed: ' + (e && e.message)); setStatus('启动失败', false); });
+  };
+
+  $('stop').onclick = function () {
+    var b = state.bridge;
+    state.bridge = null;
+    $('start').disabled = false; $('stop').disabled = true;
+    setStatus('已停止');
+    if (b) b.stop().catch(function () {});
+  };
+
+  $('inject').onclick = function () {
+    var cid = $('cid').value.trim();
+    var text = $('text').value.trim();
+    if (!cid || !text) { log('需要会话 ID 和正文'); return; }
+    if (!window.wb) { setStatus('未检测到 wb API', false); return; }
+    if (!state.bridge) {
+      log('未启动 bridge：直接调用 wb.conversations.sendPrompt');
+      window.wb.conversations.sendPrompt(cid, [{ type: 'text', text: text }], {})
+        .then(function () { log('sendPrompt ok'); })
+        .catch(function (e) { log('sendPrompt failed: ' + (e && e.message)); });
+      return;
+    }
+    state.bridge.inject(cid, text).then(function () { log('已注入并等待回复'); })
+      .catch(function (e) { log('inject failed: ' + (e && e.message)); });
+  };
+
+  loadCfg();
+  if (!window.wb) setStatus('未检测到宿主注入的 wb API（在 WorkBuddy 扩展面板打开本页即可）', false);
+})();
+</script>
+</body>
+</html>

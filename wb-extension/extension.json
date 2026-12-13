@@ -1,0 +1,17 @@
+{
+  "id": "agent-link-bridge",
+  "name": "Agent Link",
+  "version": "0.0.1",
+  "description": "Local agent mesh bridge (probe). Writes an environment report and stays alive.",
+  "service": {
+    "entry": "./server/index.cjs",
+    "process": "fork"
+  },
+  "ui": {
+    "entry": {
+      "title": "Agent Link",
+      "url": "./ui/index.html",
+      "keepAlive": true
+    }
+  }
+}

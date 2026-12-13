@@ -1,0 +1,54 @@
+{
+  "name": "agent-link",
+  "version": "0.2.0",
+  "private": false,
+  "description": "给多实例、多会话 Agent 的通讯与项目管理底座和协议。本机文件即总线，不经过云端。",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "agent-link": "./link.mjs"
+  },
+  "imports": {
+    "#core/*": "./core/*",
+    "#protocol/*": "./protocol/*",
+    "#identity/*": "./identity/*",
+    "#tree/*": "./tree/*",
+    "#delivery/*": "./delivery/*",
+    "#ops/*": "./ops/*",
+    "#interface/*": "./interface/*"
+  },
+  "scripts": {
+    "setup": "node install.mjs",
+    "start": "node service.mjs start",
+    "stop": "node service.mjs stop",
+    "status": "node service.mjs status",
+    "doctor": "node ops/doctor.mjs",
+    "clients": "node identity/clients.mjs",
+    "material": "node tree/material-inventory.mjs",
+    "snapshot": "node ops/snapshot.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "mcp": "node mcp-server.mjs",
+    "bootstrap": "node -e \"import('#protocol/mcp-core.mjs').then(async m=>{const s=m.createSession({});const r=await s.callTool('link_bootstrap',{});console.log(r.content[0].text)})\""
+  },
+  "keywords": ["agent", "multi-agent", "mcp", "coordination", "project-tree"],
+  "files": [
+    "*.mjs",
+    "adapters/",
+    "tools/",
+    "config/",
+    "docs/",
+    "panel/",
+    "core/",
+    "protocol/",
+    "identity/",
+    "tree/",
+    "delivery/",
+    "ops/",
+    "interface/",
+    "README.md",
+    "LICENSE"
+  ]
+}

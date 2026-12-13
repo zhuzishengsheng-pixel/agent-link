@@ -1,0 +1,18 @@
+{
+  "schema": "agent-link-harness-v1",
+  "id": "generic-pull",
+  "displayName": "Generic / unknown harness",
+  "verification": "unverified",
+  "match": { "kinds": ["*"] },
+  "transports": [
+    {
+      "id": "mailbox",
+      "type": "file-pull",
+      "priority": 0,
+      "capabilities": ["deliver", "observe", "ack"],
+      "metadata": { "adapter": "mailbox" },
+      "notes": "Fallback only: write to Agent Link mailbox and let the harness pull on its next run. No wake/cancel/stream is claimed."
+    }
+  ],
+  "notes": "Unknown harnesses land here until a specific manifest is added or probed. This is a pull fallback, not proof of reachability."
+}

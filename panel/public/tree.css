@@ -1,0 +1,385 @@
+/* 生命之树的视觉层：玻璃控件、枝干景深、选中/悬停光晕、极轻的呼吸感。
+   由 tree-of-life.js 自动挂载（/tree.css），页面 CSP style-src 'self' 允许。 */
+
+#tree-graph {
+  position: relative;
+  background:
+    radial-gradient(60% 60% at 50% 46%, rgba(53, 201, 142, 0.10) 0%, rgba(53, 201, 142, 0.03) 38%, transparent 70%),
+    radial-gradient(38% 38% at 76% 22%, rgba(100, 210, 208, 0.07) 0%, transparent 70%),
+    radial-gradient(46% 46% at 22% 78%, rgba(106, 169, 255, 0.06) 0%, transparent 70%),
+    radial-gradient(circle at 50% 50%, #121a22 0%, #0d1218 72%);
+}
+#tree-graph::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  pointer-events: none;
+  background: conic-gradient(from 0deg at 50% 50%,
+    rgba(53, 201, 142, 0.00) 0deg,
+    rgba(53, 201, 142, 0.055) 70deg,
+    rgba(100, 210, 208, 0.025) 150deg,
+    rgba(179, 157, 219, 0.035) 240deg,
+    rgba(53, 201, 142, 0.00) 360deg);
+  filter: blur(26px);
+  animation: tol-aura 42s linear infinite;
+  z-index: 0;
+}
+#tree-graph > * { position: relative; z-index: 1; }
+
+@keyframes tol-aura {
+  from { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.04); }
+  to { transform: rotate(360deg) scale(1); }
+}
+
+.tol-svg { cursor: grab; }
+.tol-svg.tol-dragging { cursor: grabbing; }
+
+/* 枝干：新枝生长动画期间保留 dash 状态；常态只在悬停时变化 */
+.tol-link {
+  stroke-linecap: round;
+  transition: opacity .18s ease, stroke-width .18s ease;
+}
+.tol-links.tol-hovering .tol-link { opacity: .14 !important; }
+.tol-links.tol-hovering .tol-link.tol-hot {
+  opacity: .95 !important;
+  stroke-width: 2.2;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+
+/* 节点：选中/命中/悬停才有光晕，避免整页发光 */
+.tol-dot { transition: r .18s ease, filter .18s ease, stroke-width .18s ease; }
+.tol-node:hover .tol-dot { stroke-width: 2.6; filter: drop-shadow(0 0 5px currentColor); }
+.tol-node.tol-selected .tol-dot { filter: drop-shadow(0 0 9px rgba(53, 201, 142, .9)); }
+.tol-node.tol-hit .tol-dot { filter: drop-shadow(0 0 8px rgba(230, 181, 102, .95)); }
+.tol-node.tol-selected .tol-ring {
+  stroke: #43d69b;
+  opacity: .95;
+  animation: tol-pulse 2.8s ease-in-out infinite;
+}
+@keyframes tol-pulse {
+  0%, 100% { transform: scale(1); opacity: .55; }
+  50% { transform: scale(1.35); opacity: .95; }
+}
+.tol-ring { transform-box: fill-box; transform-origin: center; }
+
+.tol-label {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  letter-spacing: .1px;
+  transition: opacity .15s ease;
+}
+
+/* 玻璃控件 */
+.tol-search, .tol-controls .tol-btn, .tol-zoom {
+  background: linear-gradient(180deg, rgba(38, 50, 64, .78), rgba(20, 27, 36, .72));
+  border: 1px solid rgba(90, 111, 135, .45);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .05);
+  backdrop-filter: blur(10px);
+  border-radius: 10px;
+}
+.tol-search:focus-within { border-color: rgba(53, 201, 142, .75); box-shadow: 0 0 0 3px rgba(53, 201, 142, .12), 0 8px 22px rgba(0, 0, 0, .35); }
+.tol-btn { border-radius: 8px; color: #b9c6d6; }
+.tol-btn:hover { border-color: rgba(53, 201, 142, .8); color: #6fe0b1; }
+.tol-tip {
+  background: linear-gradient(180deg, rgba(30, 40, 52, .96), rgba(17, 23, 31, .96));
+  border: 1px solid rgba(53, 201, 142, .5);
+  border-radius: 10px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
+  backdrop-filter: blur(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tree-graph::before { animation: none; }
+  .tol-node.tol-selected .tol-ring { animation: none; }
+  .tol-link { transition: none; }
+}
+/* ===== 竖向科技树（tree-tech.js）===== */
+#tree-graph.tt-host {
+  background:
+    radial-gradient(70% 55% at 50% 88%, rgba(53, 201, 142, 0.10) 0%, transparent 62%),
+    radial-gradient(45% 45% at 20% 20%, rgba(100, 210, 208, 0.05) 0%, transparent 70%),
+    linear-gradient(180deg, #0d1218 0%, #101820 55%, #0c1117 100%);
+}
+.tt-svg { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
+.tt-svg.tt-dragging { cursor: grabbing; }
+.tt-link {
+  fill: none;
+  stroke: rgba(120, 200, 180, .55);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  transition: opacity .2s ease, stroke-width .18s ease, stroke .18s ease;
+}
+.tt-links.tt-hovering .tt-link { opacity: .14; }
+.tt-links.tt-hovering .tt-link.tt-hot { opacity: .95; stroke: #43d69b; stroke-width: 2.4; filter: drop-shadow(0 0 4px rgba(67,214,155,.7)); }
+
+.tt-node { cursor: pointer; }
+.tt-box {
+  fill: rgba(23, 31, 41, .92);
+  stroke: rgba(74, 92, 112, .75);
+  stroke-width: 1.1;
+  transition: stroke .15s ease, fill .15s ease, filter .15s ease;
+}
+.tt-node:hover .tt-box { stroke: rgba(53, 201, 142, .8); filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); }
+.tt-project .tt-box { fill: rgba(28, 40, 54, .96); }
+.tt-group .tt-box { fill: rgba(29, 45, 41, .96); stroke: rgba(53, 201, 142, .55); }
+.tt-node.tt-selected .tt-box { stroke: #43d69b; stroke-width: 2; filter: drop-shadow(0 0 10px rgba(67,214,155,.35)); }
+.tt-node.tt-hit .tt-box { stroke: #e6b566; stroke-width: 2; }
+.tt-title { fill: #e4ecf5; font-size: 13.5px; font-weight: 600; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; pointer-events: none; }
+.tt-sub { fill: #8494a8; font-size: 10.5px; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; pointer-events: none; }
+.tt-group .tt-title { font-size: 13px; }
+.tt-root .tt-title { font-size: 13.5px; }
+.tt-toggle { cursor: pointer; }
+.tt-toggle circle { fill: rgba(53, 201, 142, .18); stroke: rgba(53, 201, 142, .7); stroke-width: 1; }
+.tt-toggle text { fill: #43d69b; font-size: 13px; font-weight: 700; pointer-events: none; }
+.tt-toggle:hover circle { fill: rgba(53, 201, 142, .35); }
+
+.tt-search { position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 8px; z-index: 2;
+  background: linear-gradient(180deg, rgba(38,50,64,.82), rgba(20,27,36,.76)); border: 1px solid rgba(90,111,135,.45);
+  border-radius: 10px; padding: 5px 10px; box-shadow: 0 8px 22px rgba(0,0,0,.35); backdrop-filter: blur(10px); }
+.tt-search-input { background: transparent; border: none; outline: none; color: #dfe7f0; font-size: 12px; width: 180px; }
+.tt-search-count { font-size: 10px; color: #8494a8; white-space: nowrap; }
+.tt-controls { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 6px; z-index: 2; }
+.tt-btn, .tt-zoom { font-size: 11px; color: #a9b8c9; background: linear-gradient(180deg, rgba(38,50,64,.82), rgba(20,27,36,.76)); border: 1px solid rgba(90,111,135,.45); border-radius: 8px; padding: 4px 10px; backdrop-filter: blur(10px); }
+.tt-btn { cursor: pointer; }
+.tt-btn:hover { border-color: rgba(53,201,142,.8); color: #6fe0b1; }
+
+.tree-mode-select { margin-left: auto; background: rgba(12,17,23,.7); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 11px; outline: none; }
+.tree-mode-select:focus { border-color: var(--green); }
+
+.tt-node { transition: transform .22s cubic-bezier(.2,.8,.2,1); will-change: transform; }
+
+.tt-node.tt-unrelated, .tt-link.tt-unrelated { opacity: 0 !important; pointer-events: none; }
+.tt-node { transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
+.tt-project-layer .tt-title { font-size: 12.5px; }
+.tt-project-layer .tt-sub { font-size: 9.5px; }
+.tt-project-layer .tt-box { fill: rgba(24, 35, 47, .96); }
+.tt-project-layer.tt-group .tt-box { fill: rgba(29, 45, 41, .98); }
+@media (prefers-reduced-motion: no-preference) {
+  .tt-svg.tt-growth-sync .tt-node { transition: opacity .2s ease; }
+}
+
+.tt-decision .tt-box { fill: rgba(44, 35, 61, .96); stroke: rgba(179, 157, 219, .72); }
+.tt-deliverable .tt-box { fill: rgba(48, 40, 27, .96); stroke: rgba(230, 181, 102, .68); }
+.tt-stump .tt-box { fill: rgba(24, 28, 34, .94); stroke: rgba(124, 135, 148, .62); stroke-dasharray: 5 4; }
+.tt-stump .tt-title { fill: #98a3af; }
+.tt-fold .tt-box { fill: rgba(25, 43, 42, .96); stroke: rgba(127, 209, 193, .58); }
+.tt-material { fill: #6f8195; font-size: 8.5px; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; pointer-events: none; }
+.tt-stop { fill: #d29922; font-size: 9px; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; pointer-events: none; }
+.tt-growth-tip { stroke: rgba(13, 18, 24, .9); stroke-width: 1.5; pointer-events: none; }
+.tt-rings { pointer-events: none; }
+.tt-year-ring path { fill: none; stroke: rgba(127, 209, 193, .18); stroke-width: 1; stroke-dasharray: 3 7; }
+.tt-year-ring text { fill: rgba(127, 209, 193, .55); font-size: 9px; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.tt-branch-layer { pointer-events: none; }
+.tt-branch-box { fill: rgba(67, 214, 155, .025); stroke: rgba(67, 214, 155, .55); stroke-width: 1.2; stroke-dasharray: 6 5; pointer-events: none; }
+.tt-branch-label { fill: #7fd1c1; font-size: 10px; font-weight: 600; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; pointer-events: none; }
+.tt-branch-close { cursor: pointer; pointer-events: auto; }
+.tt-branch-close circle { fill: rgba(23, 31, 41, .96); stroke: rgba(67, 214, 155, .7); stroke-width: 1; }
+.tt-branch-close text { fill: #8fe3c4; font-size: 17px; font-family: "Segoe UI", sans-serif; }
+.tt-branch-close:hover circle, .tt-branch-close:focus-visible circle { fill: rgba(53, 201, 142, .28); stroke: #43d69b; }
+.tt-branch-handle { cursor: grab; pointer-events: auto; touch-action: none; }
+.tt-branch-handle:active { cursor: grabbing; }
+.tt-branch-handle rect { fill: rgba(29, 45, 41, .98); stroke: rgba(67, 214, 155, .75); stroke-width: 1; }
+.tt-branch-handle text { fill: #8fe3c4; font-size: 10px; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.tt-branch-dots circle { fill: #6fbfa2; }
+.tt-branch-handle:focus-visible rect, .tt-branch-close:focus-visible circle { stroke: #e6b566; stroke-width: 2; }
+@media (prefers-reduced-motion: reduce) {
+  .tt-node, .tt-link, .tt-rel, .tt-band-label { transition: none; }
+}
+
+/* 跨实例聚合：节点左侧的实例色点（单实例视图无此元素） */
+.tt-inst-dot { pointer-events: none; stroke: rgba(13, 18, 24, .85); stroke-width: 1; }
+
+/* 关系四型：退役置灰、并入/退役/外援徽标、外援独立道色 */
+.tt-node.tt-retired { opacity: .55; }
+.tt-node.tt-retired .tt-box { fill: rgba(19, 23, 29, .9); stroke: rgba(88, 96, 108, .55); }
+.tt-node.tt-retired .tt-title { fill: #8a95a3; }
+.tt-node.tt-retired .tt-sub { fill: #69747f; }
+.tt-node.tt-external .tt-box { stroke: rgba(230, 181, 102, .6); }
+.tt-node.tt-gk-ext .tt-box { stroke: rgba(230, 181, 102, .55); }
+.tt-node.tt-gk-ext .tt-title { fill: #e6c78f; }
+.tt-chip {
+  font-size: 9px;
+  font-weight: 600;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  pointer-events: none;
+}
+.tt-chip-inherit { fill: #b39ddb; }
+.tt-chip-retired { fill: #93a0b0; }
+.tt-chip-ext { fill: #e6b566; }
+.tt-chip-cross { fill: #d98cff; }
+.tt-chip-project { fill: #6aa9ff; }
+.tt-chip-artifacts { fill: #7fd1c1; }
+.human-retired-note { color: #c7a06a; }
+
+/* 关系边叠加层：依赖实线、并入虚线、退役灰线、外援琥珀色 */
+.tt-rel-links { pointer-events: none; }
+.tt-rel {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  opacity: .8;
+  transition: opacity .2s ease, stroke-width .18s ease;
+}
+.tt-rel-dep { stroke: #43d69b; stroke-width: 1.7; }
+.tt-rel-inh { stroke: #b39ddb; stroke-width: 1.9; stroke-dasharray: 7 5; }
+.tt-rel-sup { stroke: #7c8794; stroke-width: 1.5; stroke-dasharray: 3 5; }
+.tt-rel-ext { stroke: #e6b566; stroke-width: 1.7; stroke-dasharray: 2 4; }
+.tt-rel-cross { stroke: #d98cff; stroke-width: 2; stroke-dasharray: 2 4; opacity: .9; }
+.tt-rel-artifact { stroke: #8fb8ff; stroke-width: 1.7; stroke-dasharray: 1.5 4; opacity: .85; }
+.tt-rel.tt-rel-hot { opacity: 1; stroke-width: 3.2; }
+.tt-rel-dep.tt-rel-hot { filter: drop-shadow(0 0 5px rgba(67, 214, 155, .8)); }
+.tt-rel-inh.tt-rel-hot { filter: drop-shadow(0 0 6px rgba(179, 157, 219, .9)); }
+.tt-rel-sup.tt-rel-hot { filter: drop-shadow(0 0 5px rgba(124, 135, 148, .8)); }
+.tt-rel-ext.tt-rel-hot { filter: drop-shadow(0 0 6px rgba(230, 181, 102, .9)); }
+.tt-rel-cross.tt-rel-hot { filter: drop-shadow(0 0 6px rgba(217, 140, 255, .9)); }
+.tt-rel-artifact.tt-rel-hot { filter: drop-shadow(0 0 5px rgba(143, 184, 255, .9)); }
+.tt-rel.tt-rel-dim { opacity: .1; }
+.tt-rel.tt-unrelated { opacity: 0 !important; pointer-events: none; }
+
+/* 图例：实线=依赖 / 虚线=并入 / 灰=退役 / 琥珀=外援 */
+.tt-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  max-width: calc(100% - 20px);
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(38, 50, 64, .82), rgba(20, 27, 36, .76));
+  border: 1px solid rgba(90, 111, 135, .45);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .35);
+  backdrop-filter: blur(10px);
+  font-size: 11px;
+  color: #a9b8c9;
+}
+.tt-lg { display: inline-flex; align-items: center; gap: 6px; }
+.tt-lg-line { width: 26px; height: 0; border-top: 2px solid #43d69b; }
+.tt-lg-line.inh { border-top-color: #b39ddb; border-top-style: dashed; }
+.tt-lg-line.sup { border-top-color: #7c8794; border-top-style: dotted; }
+.tt-lg-line.ext { border-top: 0; width: 10px; height: 10px; background: #e6b566; border-radius: 2px; }
+.tt-lg-line.cross { border-top-color: #d98cff; border-top-style: dashed; }
+.tt-lg-line.art { border-top-color: #8fb8ff; border-top-style: dotted; }
+.tt-lg-dir { color: #6f7f92; }
+
+/* 独立/外援紧凑卡：字号略降，保持可读 */
+.tt-compact .tt-title { font-size: 12px; }
+.tt-compact .tt-sub { font-size: 9.5px; }
+.tt-compact .tt-chip { font-size: 8.5px; }
+.tt-compact .tt-box { stroke-dasharray: 4 3; }
+
+/* 实例段内的分区/预览文字：不是组卡，不参与顶层分组计数 */
+.tt-band-label {
+  fill: #93a6ba;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  pointer-events: none;
+  transition: opacity .18s ease;
+}
+.tt-band-label.tt-unrelated { opacity: 0; }
+
+/* 因果视图：实例角标、素材卡、工具栏 */
+.tt-inst-label {
+  font-size: 9px;
+  font-weight: 600;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  pointer-events: none;
+}
+.tt-artifact .tt-box { fill: rgba(20, 29, 42, .96); stroke: rgba(143, 184, 255, .62); }
+.tt-artifact .tt-title { fill: #cfe0ff; }
+.causal-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-right: 10px;
+}
+.causal-label { color: #dfe7f0; font-size: 12px; font-weight: 600; }
+.causal-dir { color: #8494a8; font-size: 11px; }
+
+/* 地图概览、层级路径与自由拖拽状态 */
+.tt-nav[hidden], .tt-reset-layout[hidden], .tt-minimap[hidden] { display: none !important; }
+.tt-nav {
+  position: absolute;
+  top: 52px;
+  left: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: none;
+}
+.tt-nav-back { pointer-events: auto; min-height: 28px; white-space: nowrap; }
+.tt-nav-back:disabled { opacity: .4; cursor: default; }
+.tt-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 9px;
+  list-style: none;
+  border: 1px solid rgba(90,111,135,.38);
+  border-radius: 999px;
+  background: rgba(15,22,30,.78);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tt-crumbs::-webkit-scrollbar { display: none; }
+.tt-crumb { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 11px; color: #93a6ba; }
+.tt-crumb + .tt-crumb::before { content: "›"; color: #5f7084; }
+.tt-crumb a { color: inherit; text-decoration: none; border-radius: 4px; padding: 2px 3px; }
+.tt-crumb a:hover { color: #8fe3c4; }
+.tt-crumb a:focus-visible { outline: 2px solid #e6b566; outline-offset: 2px; }
+.tt-crumb.tt-ancestor { opacity: .68; }
+.tt-crumb.tt-current { color: #e4ecf5; font-weight: 600; }
+.tt-node.tt-ancestor { opacity: .52; }
+.tt-node.tt-ancestor .tt-box { stroke-dasharray: 5 4; }
+.tt-node.tt-nav-focus .tt-box { stroke: #43d69b; stroke-width: 2; }
+.tt-map-project { cursor: pointer; }
+.tt-map-project circle { transition: r .15s ease, filter .15s ease; }
+.tt-map-project:hover circle, .tt-map-project:focus-visible circle { r: 6.5; filter: drop-shadow(0 0 5px currentColor); }
+.tt-map-project:focus-visible { outline: none; }
+.tt-map-project text { fill: #8494a8; font-size: 9px; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; pointer-events: none; }
+.tt-map-fold { fill: #7fd1c1; font-size: 9.5px; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; pointer-events: none; }
+.tt-map-hint { fill: #6f8195; font-size: 9.5px; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; pointer-events: none; }
+.tt-minimap {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  width: 198px;
+  height: 136px;
+  padding: 4px;
+  border: 1px solid rgba(90,111,135,.45);
+  border-radius: 10px;
+  background: rgba(13,19,26,.88);
+  box-shadow: 0 8px 22px rgba(0,0,0,.35);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+.tt-minimap svg { display: block; width: 100%; height: 100%; }
+.tt-mini-view { fill: rgba(67,214,155,.08); stroke: #43d69b; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.tt-btn:focus-visible, .tt-search-input:focus-visible { outline: 2px solid #e6b566; outline-offset: 2px; }
+
+@media (max-width: 599px) {
+  .tt-search { top: 8px; left: 8px; right: 8px; width: auto; }
+  .tt-search-input { width: min(180px, 52vw); }
+  .tt-controls { top: 50px; right: 8px; gap: 4px; flex-wrap: wrap; max-width: calc(100% - 16px); justify-content: flex-end; }
+  .tt-btn, .tt-zoom { min-height: 26px; padding: 3px 8px; }
+  .tt-nav { top: 92px; left: 8px; right: 8px; align-items: flex-start; }
+  .tt-nav-back { min-height: 30px; }
+  .tt-crumbs { max-width: calc(100% - 78px); }
+  .tt-legend { left: 8px; bottom: 8px; max-width: calc(100% - 146px); gap: 5px 9px; padding: 6px 8px; font-size: 10px; }
+  .tt-lg-line { width: 18px; }
+  .tt-minimap { right: 8px; bottom: 8px; width: 126px; height: 90px; }
+}
