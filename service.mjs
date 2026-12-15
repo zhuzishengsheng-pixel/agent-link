@@ -841,10 +841,10 @@ export async function stopWbNotify() {
 // file-events-scan.mjs 按树内项目 gitPath 扫描，把变更写进 file-events 账本（零 token、只读 stat）。
 // 与 wb-notify 同形：按 pidfile 管，默认 Windows/Linux 都开。
 export function fileEventsScanEnabled() {
-  // 默认关闭。理由：定时扫描没有任务上下文，产出的批次 taskId 恒为空，只会变成
-  // 无归属垃圾（实测 435 个批次 0 个归属），并让树/账本随扫描次数线性膨胀。
-  // 需要时显式 AGENT_LINK_FILE_EVENTS_SCAN=1 开启；=0 与缺省等价。
-  return process.env.AGENT_LINK_FILE_EVENTS_SCAN === '1';
+  // 2026-12-15 用户要求：更新本身要自动进管理 → 默认开（AGENT_LINK_FILE_EVENTS_SCAN=0 显式关）。
+  // 此前默认关的顾虑（无归属垃圾）已处理：roots 改从声明清单取、扫描范围∩授权根、
+  // agentRef 不再冒名 workbuddy、失败不推进快照；事件仍是 observed 文件事实（taskId 空，不冒充证据）。
+  return process.env.AGENT_LINK_FILE_EVENTS_SCAN !== '0';
 }
 
 function fileEventsScanScript() { return path.join(REPO_ROOT, 'tree', 'file-events-scan.mjs'); }
