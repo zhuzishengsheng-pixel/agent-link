@@ -91,6 +91,10 @@ HEAD 前进了、entries 一行没增，`unrecorded=true`，自检直接 `ok=fal
 3. **推送后必须核对远端**：`node tools/verify-publish.mjs --snapshot <目录>`。
    `match:true` 才算发布完成——对方回「收到」不算。
 4. **不拿「等回执」当完成**：发完推送任务就结束回合、等对方回执，对方读了没推照样漏。
+5. **版本号一条线（2026-12-15 用户令）**：整体发布版本唯一来源是 `package.json` 的 `version`；
+   线下 tag、GitHub tag、快照目录名、`docs/CURRENT-CONTRACT.md` 的 `agentLinkVersion` 全跟它。
+   tag = `v<version>`（0.5.2 → `v0.5.2`）。**禁止线上一个号、线下另一个号**（曾出现：线下 tag 到 v0.5.1、线上 v0.1.10）。
+   组件内部可有自己的版本序列，但只作组件内部参考，不得另立整体发布号。
    要么当场用 verify 脚本确认 match，要么把「等 verify 通过」写成显式待办。
 
 ## 不许做的事
