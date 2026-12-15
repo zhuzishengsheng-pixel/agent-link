@@ -224,11 +224,13 @@ function taskView(node) {
     type: node.type,
     title: node.title,
     status: node.status ?? null,
+    failure: node.failure ?? null,
     assignee: node.assignee ?? null,
     owner: node.owner ?? null,
     evidenceRef: node.evidenceRef ?? null,
     retention: node.retention ?? null,
     createdBy: node.createdBy ?? null,
+    creatorSessionId: node.creatorSessionId ?? null,
     createdAt: node.createdAt ?? null,
     updatedAt: node.updatedAt ?? null,
     updatedBy: node.updatedBy ?? (node.provenance && node.provenance.who) ?? null,
@@ -489,13 +491,13 @@ function writeResult({ action, project, iteration, task, appended, rebuiltInfo, 
  * 返回 { ok, project, iteration, task, entry, tree:{...,commit} }；任何失败都是结构化 error，不抛。
  */
 export async function addTaskEntry({
-  project, title, iteration = null, assignee = null, createdBy = null, artifact = null, who = null, note = null,
+  project, title, iteration = null, assignee = null, createdBy = null, creatorSessionId = null, artifact = null, who = null, note = null,
   owner = null, evidenceRef = null, retention = null,
 } = {}) {
-  return serial(() => addTaskEntryInner({ project, title, iteration, assignee, createdBy, artifact, who, note, owner, evidenceRef, retention }));
+  return serial(() => addTaskEntryInner({ project, title, iteration, assignee, createdBy, creatorSessionId, artifact, who, note, owner, evidenceRef, retention }));
 }
 
-async function addTaskEntryInner({ project, title, iteration, assignee, createdBy, artifact, who, note, owner, evidenceRef, retention }) {
+async function addTaskEntryInner({ project, title, iteration, assignee, createdBy, creatorSessionId, artifact, who, note, owner, evidenceRef, retention }) {
   if (typeof title !== 'string' || !title.trim()) {
     return fail('BAD_INPUT', 'missing title', 'link_task_add 需要 title（这一笔干了什么）');
   }
@@ -571,6 +573,8 @@ async function addTaskEntryInner({ project, title, iteration, assignee, createdB
     id: taskId, parentId: iterationNode.id, type: 'task', title: title.trim(), status: 'pending',
     assignee: assignee || null, createdBy: by, at: nowIso, artifacts, action: 'add', who: by,
     text: note || `link_task_add：${title.trim()}`,
+    // 派单会话：回执按它定向。不记，多会话实例上就会 AMBIGUOUS_RECIPIENT 发不出去。
+    extra: { creatorSessionId: creatorSessionId || null },
     project: projectNode.title, iteration: iterationNode.title,
     // add 时 null 视为「未设置」，条目不写这三个键（保持 entries.jsonl 旧读法兼容）。
     owner: fields.owner ?? undefined, evidenceRef: fields.evidenceRef ?? undefined, retention: fields.retention ?? undefined,
@@ -608,6 +612,13 @@ export async function updateTaskEntry({
 async function updateTaskEntryInner({ project, task, taskId, status, artifact, updatedBy, who, note, owner, evidenceRef, retention }) {
   if (status !== undefined && !TASK_STATUSES.includes(status)) {
     return fail('BLOCKED', `非法状态：${String(status)}`, `状态只能是 ${TASK_STATUSES.join(' / ')}`);
+  }
+  // 沉默失败是真实的坑：main 那边执行失败时什么都没写，上级只能靠人盯。
+  // 所以 failed 必须带原因，不写就不许标。
+  if (status === 'failed' && !String(note ?? '').trim()) {
+    return fail('FAILED_REASON_REQUIRED',
+      '标 failed 必须带 note 说明失败原因',
+      'link_task_update status=failed 时写清：卡在哪一步 / 报什么错 / 下一步等谁');
   }
   if (artifact !== undefined && artifact !== null && typeof artifact !== 'string') {
     return fail('BAD_INPUT', `artifact 必须是路径字符串：${String(artifact)}`, '--artifact <路径>；不想改就整个省略');
@@ -689,7 +700,14 @@ async function updateTaskEntryInner({ project, task, taskId, status, artifact, u
     text: note || `link_task_update：${what.join('；') || '更新'}`,
     project: projectNode ? projectNode.title : undefined,
     iteration: parent && parent.type === 'iteration' ? parent.title : undefined,
-    extra: { delivery: newDelivery, acceptance: node.acceptance || null },
+    extra: {
+      delivery: newDelivery,
+      acceptance: node.acceptance || null,
+      // 失败原因结构化保留在节点上：面板与回执都读这一处，不靠正文猜。
+      failure: newStatus === 'failed'
+        ? { note: String(note || (node.failure && node.failure.note) || '').trim() || null, at: nowIso, by }
+        : (node.failure || null),
+    },
   });
   const r = appendEntry(home, entry);
   if (!r.ok) return r;
@@ -698,6 +716,8 @@ async function updateTaskEntryInner({ project, task, taskId, status, artifact, u
   const rebuilt = await rebuildAndCommit({ home, who: by, action: 'update', title: node.title });
   const taskOut = {
     ...taskView(node),
+    // 本次写的原因要能随返回体传给回执（taskView 读的是折叠后的旧节点，拿不到这次新写的 note）。
+    note: (note != null && String(note).trim()) ? String(note).trim() : (node.note ?? null),
     status: newStatus,
     updatedAt: nowIso,
     updatedBy: by,
@@ -838,6 +858,7 @@ export async function migrateOwnership({ updates = [], who = null, note = null, 
         status: node.status ?? null,
         assignee: node.assignee ?? null,
         createdBy: node.createdBy ?? null,
+    creatorSessionId: node.creatorSessionId ?? null,
         owner: item.owner,
         evidenceRef: item.evidenceRef,
         at,

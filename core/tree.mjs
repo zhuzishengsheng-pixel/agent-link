@@ -693,6 +693,8 @@ function makeNode(over) {
     evidenceRef: over.evidenceRef ?? null,
     retention: over.retention ?? null,
     createdBy: over.createdBy ?? null,
+    // 派单会话：任务回执按它定向（多会话实例不记就 AMBIGUOUS_RECIPIENT 发不出去）。
+    creatorSessionId: over.creatorSessionId ?? null,
     createdAt: over.createdAt ?? null,
     updatedAt: over.updatedAt ?? null,
     git: over.git ?? null,
@@ -1092,6 +1094,8 @@ export async function buildTree({
       parentId: parent.id, type: 'task',
       title: cell(entry.title) || '(未命名任务)',
       status: statusOfEntry(entry.status), assignee: entry.assignee ?? null, createdBy: entry.createdBy ?? null,
+      // 派单会话：回执按它定向（多会话实例否则 AMBIGUOUS_RECIPIENT 发不出去）。
+      creatorSessionId: entry.creatorSessionId ?? null,
       owner: entry.owner ?? null, evidenceRef: entry.evidenceRef ?? null, retention: entry.retention ?? null,
       createdAt: slot.events[0] ? slot.events[0].at : when, updatedAt: when,
       artifacts: evidence,

@@ -9,17 +9,34 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { computePending, buildNudge, scanSessions } from '#delivery/wb-notify.mjs';
 import { deliver, inbox, recordReadCursor, readCursor, inboxCursorPath } from '#delivery/mailbox.mjs';
+import { registerAgent } from '#core/registry.mjs';
+
+// 待办按会话算：本组固定一个会话 id，注册到 registry 后投「会话级信箱」。
+const SID = 'sess-wb-test';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(REPO, 'delivery', 'wb-notify.mjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function tmpHome(prefix) { return fs.mkdtempSync(path.join(os.tmpdir(), prefix)); }
-async function seedMail(home, n) {
+async function seedMail(home, n, { fyi = false, instanceLevel = false, alreadyRegistered = false } = {}) {
   const prev = process.env.AGENT_LINK_HOME;
   process.env.AGENT_LINK_HOME = home;
-  try { for (let i = 0; i < n; i++) await deliver({ from: 'win-sec', to: 'workbuddy', text: `msg ${i + 1}` }); }
-  finally { if (prev === undefined) delete process.env.AGENT_LINK_HOME; else process.env.AGENT_LINK_HOME = prev; }
+  try {
+    // instanceLevel=true：只铺实例级信箱（游标基线测试用，不注册会话，否则实例级口径会变）。
+    if (!instanceLevel && !alreadyRegistered) registerAgent({ name: 'workbuddy', sessionId: SID });
+    // 待办必须指定会话：注册后投会话级信箱（实例级没有对象，不知道该谁处理）。
+    for (let i = 0; i < n; i++) {
+      const base = { from: 'win-sec', to: 'workbuddy', text: `msg ${i + 1}` };
+      if (instanceLevel) { await deliver(base); continue; }
+      await deliver({
+        ...base, toSession: SID,
+        meta: fyi
+          ? { tag: 'STATUS' }
+          : { intent: 'action', expectedAction: '读并回复', doneWhen: '回过信' },
+      });
+    }
+  } finally { if (prev === undefined) delete process.env.AGENT_LINK_HOME; else process.env.AGENT_LINK_HOME = prev; }
 }
 function readAudit(home) {
   try { return fs.readFileSync(path.join(home, 'log', 'wb-notify-audit.jsonl'), 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)); }
@@ -88,7 +105,7 @@ test('读取游标：只前进、坏名忽略、缺省 0', async (t) => {
   process.env.AGENT_LINK_HOME = home;
   try {
     // 游标以信箱真实 maxSeq 为顶，所以先铺 9 封再测推进（正文不入 wb-notify，只是基线）。
-    await seedMail(home, 9);
+    await seedMail(home, 9, { instanceLevel: true });
     await t.test('缺省游标 0', () => assert.equal(readCursor('workbuddy'), 0));
     await t.test('记录后前进', async () => { await recordReadCursor('workbuddy', 5); assert.equal(readCursor('workbuddy'), 5); });
     await t.test(' smaller 不回退', async () => { await recordReadCursor('workbuddy', 3); assert.equal(readCursor('workbuddy'), 5); });
@@ -109,14 +126,14 @@ test('守护端到端·成功路径：新消息→提醒；读取后→idle；�
     const first = await waitFor(() => readAudit(home).find((r) => r.action === 'nudged'), 15000, '首次提醒');
     assert.equal(first.pending, 2);
 
-    // 模拟 WorkBuddy 自己读了信箱：游标前进到 2 → 触发会话活动 → 应判 idle（无未读）
+    // 模拟 WorkBuddy 自己读了信箱：**会话级**游标前进到 2 → 触发会话活动 → 应判 idle（无未读）
     const prev = process.env.AGENT_LINK_HOME; process.env.AGENT_LINK_HOME = home;
-    try { await recordReadCursor('workbuddy', 2); } finally { if (prev === undefined) delete process.env.AGENT_LINK_HOME; else process.env.AGENT_LINK_HOME = prev; }
+    try { await recordReadCursor('workbuddy', 2, { sessionId: SID }); } finally { if (prev === undefined) delete process.env.AGENT_LINK_HOME; else process.env.AGENT_LINK_HOME = prev; }
     fs.writeFileSync(sidebar, JSON.stringify({ version: 3, items: [{ id: 'c1', state: 'running' }] }));
     await waitFor(() => readAudit(home).some((r) => r.action === 'idle' && r.pending === 0), 15000, '读取后 idle');
 
     // 第三条消息进来 → 只提醒新增的 1 条（total 3 − cursor 2）
-    await seedMail(home, 1);
+    await seedMail(home, 1, { alreadyRegistered: true });
     const second = await waitFor(() => readAudit(home).filter((r) => r.action === 'nudged').length >= 2, 15000, '第二次提醒');
     const nudges = readAudit(home).filter((r) => r.action === 'nudged');
     assert.equal(nudges[nudges.length - 1].pending, 1);
@@ -198,6 +215,23 @@ test('单实例闸：已有活守护时第二份立即退出', { timeout: 20000 
     assert.equal(readAudit(home).filter((r) => r.action === 'start').length, 0, '第二份不应写 start 审计');
   } finally {
     try { process.kill(child.pid); } catch { /* 已退出 */ }
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(wb, { recursive: true, force: true });
+  }
+});
+
+test('守护端到端·fyi（STATUS/ACK）不打断，但计入未读', { timeout: 30000 }, async () => {
+  const home = tmpHome('wb-e2e-fyi-');
+  const { wb } = makeWbHome();
+  await seedMail(home, 2, { fyi: true });
+  const { child } = spawnWatcher(home, wb, { AGENT_LINK_WB_NOTIFY_DRY_RUN: '1' });
+  try {
+    const rec = await waitFor(() => readAudit(home).find((r) => r.action === 'idle-unread'), 15000, 'fyi 未读判 idle-unread');
+    assert.equal(readAudit(home).some((r) => r.action === 'nudged'), false, '回执/告知不该打断');
+    assert.ok(Number(rec.fyiUnread) >= 2, `未读要计数，实际 ${rec.fyiUnread}`);
+  } finally {
+    try { process.kill(child.pid); } catch { /* 已退出 */ }
+    await sleep(300);
     fs.rmSync(home, { recursive: true, force: true });
     fs.rmSync(wb, { recursive: true, force: true });
   }

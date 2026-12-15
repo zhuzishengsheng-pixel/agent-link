@@ -16,7 +16,7 @@ import { removeTempDir } from './helpers/temp-dir.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TASK_ID = 'p:ownership/i:round/e:task';
-const ENTRY_KEYS = ['id', 'parentId', 'type', 'title', 'status', 'assignee', 'createdBy', 'owner', 'evidenceRef', 'at', 'artifacts', 'action', 'provenance'];
+const ENTRY_KEYS = ['id', 'parentId', 'type', 'title', 'status', 'assignee', 'createdBy', 'creatorSessionId', 'owner', 'evidenceRef', 'at', 'artifacts', 'action', 'provenance'];
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
 function git(cwd, args) {

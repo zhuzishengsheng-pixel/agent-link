@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { runGit } from '#core/git-tool.mjs';
 import { isStableIdentity, actorError } from '#core/registry.mjs';
 
-export const TASK_STATUSES = ['pending', 'running', 'blocked', 'done'];
+export const TASK_STATUSES = ['pending', 'running', 'blocked', 'done', 'failed'];
 
 // 每次调用现读 env，这样测试可以用临时 AGENT_LINK_HOME 而不污染真实 ~/.agent-link。
 export function homeDir() {
@@ -255,7 +255,7 @@ export function addTask({ project, title, assignee = null, createdBy = null } = 
   return { ok: true, project: p.id, task, path: r.path };
 }
 
-export function updateTask({ project, taskId, status, artifact, updatedBy = null } = {}) {
+export function updateTask({ project, taskId, status, artifact, note, updatedBy = null } = {}) {
   // boolean 必须显式挡掉：裸 --id 会被 parse() 解成 true，而 Number(true)===1 会静默改到任务 1。
   if (typeof taskId !== 'number' && typeof taskId !== 'string') {
     return fail('BAD_INPUT', `非法任务 id：${String(taskId)}`, 'link task update --project <id> --id <n> --status <状态>');
@@ -271,9 +271,19 @@ export function updateTask({ project, taskId, status, artifact, updatedBy = null
   if (updatedBy != null && typeof updatedBy !== 'string') {
     return fail('BAD_INPUT', `updatedBy 必须是字符串：${String(updatedBy)}`, '--by <改动方>；不想填就整个省略');
   }
+  if (note !== undefined && note !== null && typeof note !== 'string') {
+    return fail('BAD_INPUT', `note 必须是字符串：${String(note)}`, '--note <说明>；失败时必须写清原因');
+  }
+  // 失败必须带原因：只标 failed 不说为什么，等于让上级重新盯一遍。
+  // 这条是「沉默失败」的硬拦——执行方要么写清原因，要么不许把任务标成 failed。
+  if (status === 'failed' && !String(note ?? '').trim()) {
+    return fail('FAILED_REASON_REQUIRED',
+      '标 failed 必须带 note 说明失败原因',
+      'link task update --project <id> --id <n> --status failed --note "卡在哪/报什么错/下一步"');
+  }
   const actor = typeof updatedBy === 'string' ? updatedBy.trim() : updatedBy;
   if (!isStableIdentity(actor)) return actorError(actor);
-  if (status === undefined && artifact === undefined) {
+  if (status === undefined && artifact === undefined && note === undefined) {
     return fail('BAD_INPUT', '没有要改的字段', 'link task update --project <id> --id <n> --status <状态> [--artifact <路径>]');
   }
   const r = readProject(project);
@@ -281,9 +291,10 @@ export function updateTask({ project, taskId, status, artifact, updatedBy = null
   const p = r.project;
   const task = (Array.isArray(p.tasks) ? p.tasks : []).find((t) => Number(t.id) === n);
   if (!task) return fail('NO_STATE', `项目 ${p.id} 里没有任务 ${n}`, `link task list --project ${p.id}`);
-  const before = { status: task.status, artifact: task.artifact ?? null };
+  const before = { status: task.status, artifact: task.artifact ?? null, note: task.note ?? null };
   if (status !== undefined) task.status = status;
   if (artifact !== undefined) task.artifact = artifact;
+  if (note !== undefined) task.note = String(note ?? '').trim() || null;
   const now = new Date().toISOString();
   task.updatedAt = now;
   task.updatedBy = actor;
@@ -291,6 +302,7 @@ export function updateTask({ project, taskId, status, artifact, updatedBy = null
   const what = [];
   if (status !== undefined && status !== before.status) what.push(`状态 ${before.status}→${status}`);
   if (artifact !== undefined && (artifact ?? null) !== before.artifact) what.push(`产物 ${before.artifact ?? '无'}→${artifact ?? '无'}`);
+  if (note !== undefined && (task.note ?? null) !== before.note) what.push(`说明：${String(task.note || "").slice(0, 80)}`);
   task.history = Array.isArray(task.history) ? task.history : [];
   task.history.push({ who: actor, when: now, what: what.join('；') || '更新任务' });
   writeAtomic(r.path, p);

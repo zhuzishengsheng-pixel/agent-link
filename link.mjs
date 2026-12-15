@@ -4,9 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listInstances, loadConfig, interrupt } from './adapters/qoder-bridge.mjs';
+import { buildTaskReceipt } from '#core/task-receipt.mjs';
 import { routeStatus, decorateInstances } from '#delivery/route-status.mjs';
 import { sendWithFallback } from '#delivery/router.mjs';
-import { updateRegistryEntry, resolveCliActor, registerAgent, badAppInstall } from '#core/registry.mjs';
+import { updateRegistryEntry, resolveCliActor, registerAgent, badAppInstall, agentSessionEntries } from '#core/registry.mjs';
 import { beginBatch, recordFileEvent, endBatch, readEvents, readBatches } from '#tree/file-events.mjs';
 import { readOnlySelfCheck } from '#identity/self-check.mjs';
 import { inbox as mailboxInbox, wait as mailboxWait, deliver as mailboxDeliver, ack as mailboxAck, recordObservedFromRead, recordAckFromRead } from '#delivery/mailbox.mjs';
@@ -22,6 +23,35 @@ import { gate, gatePayload } from '#protocol/action-tier.mjs';
 const HOME = process.env.AGENT_LINK_HOME || path.join(os.homedir(), '.agent-link');
 const STATE = path.join(HOME, 'state.json');
 const REGISTRY = path.join(HOME, 'registry.json');
+
+// 任务收口回执（CLI 与 MCP 共用 core 判定）：命令行标 done/failed 也要自动回信，
+// 否则对方只用 CLI 时派单方收不到结果（2026-12-14 实测：main 走 CLI，MCP 层回执没触发）。
+async function withTaskReceipt(result, actorName) {
+  if (!result || result.ok !== true || !result.task) return result;
+  const built = buildTaskReceipt(result.task, { name: actorName });
+  if (!built) return result;
+  let toSession = built.toSession || null;
+  if (!toSession) {
+    try {
+      const ss = agentSessionEntries(built.to);
+      if (Array.isArray(ss) && ss.length === 1 && ss[0].sessionId) toSession = ss[0].sessionId;
+    } catch { /* 枚举不到就不定向 */ }
+  }
+  try {
+    const r = await mailboxDeliver({
+      from: actorName, to: built.to, toSession, text: built.text, msgId: built.msgId,
+      meta: { tag: 'REPORT', intent: 'report' },
+    });
+    return {
+      ...result,
+      receipt: (r && r.ok)
+        ? { sent: true, to: built.to, toSession, msgId: built.msgId, duplicate: r.duplicate === true }
+        : { sent: false, to: built.to, toSession, msgId: built.msgId, error: (r && r.error) || null },
+    };
+  } catch (e) {
+    return { ...result, receipt: { sent: false, to: built.to, error: { code: 'RECEIPT_FAILED', message: String((e && e.message) || e).slice(0, 200) } } };
+  }
+}
 
 function parse(argv) {
   const out = { _: [] };
@@ -490,14 +520,15 @@ switch (cmd) {
   case 'task': {
     const sub = A._[1];
     if (sub === 'add') {
-      const actor = cliActor();
+      // 要求会话：任务的派单会话要记下来，回执才有明确投递对象（多会话实例否则 AMBIGUOUS）。
+      const actor = cliActor(true);
       if (!actor.ok) { out(actor); break; }
       const rent = parseRetentionArg(A.retention);
       if (!rent.ok) out(rent);
       else out(await runGated(
         'link_task_add',
         { project: A.project, title: A.title, iteration: A.iteration ?? null, to: A.to ?? null, artifact: A.artifact ?? null, owner: A.owner ?? null, evidenceRef: A.evidence ?? null, retention: rent.value ?? null },
-        () => addTaskEntry({ project: A.project, title: A.title, iteration: A.iteration, assignee: A.to === undefined ? null : A.to, createdBy: actor.name, artifact: A.artifact, who: actor.name, owner: A.owner ?? null, evidenceRef: A.evidence ?? null, retention: rent.value ?? null }),
+        () => addTaskEntry({ project: A.project, title: A.title, iteration: A.iteration, assignee: A.to === undefined ? null : A.to, createdBy: actor.name, creatorSessionId: actor.sessionId ?? null, artifact: A.artifact, who: actor.name, owner: A.owner ?? null, evidenceRef: A.evidence ?? null, retention: rent.value ?? null }),
         actor.name,
       ));
     } else if (sub === 'update') {
@@ -505,12 +536,12 @@ switch (cmd) {
       if (!actor.ok) { out(actor); break; }
       const rent = parseRetentionArg(A.retention);
       if (!rent.ok) out(rent);
-      else out(await runGated(
+      else out(await withTaskReceipt(await runGated(
         'link_task_update',
         { project: A.project, task: A.task || A.id, status: A.status, artifact: A.artifact ?? null, owner: A.owner ?? null, evidenceRef: A.evidence ?? null, retention: rent.value ?? null },
-        () => updateTaskEntry({ project: A.project, task: A.task || A.id, status: A.status, artifact: A.artifact, updatedBy: actor.name, who: actor.name, owner: A.owner, evidenceRef: A.evidence, retention: rent.value }),
+        () => updateTaskEntry({ project: A.project, task: A.task || A.id, status: A.status, artifact: A.artifact, updatedBy: actor.name, who: actor.name, owner: A.owner, evidenceRef: A.evidence, retention: rent.value, note: A.note }),
         actor.name,
-      ));
+      ), actor.name));
     } else if (sub === 'list') out(await runGated('link_task_list', { project: A.project, status: A.status ?? null }, () => listTasksFromTree({ project: A.project, status: A.status })));
     else out({ ok: false, error: { code: 'BAD_INPUT', message: `unknown task subcommand: ${sub || '(none)'}`, next: 'link task add --project <id|名> --title <文本> [--iteration <轮次>] [--artifact <路径>] [--to <实例>] [--owner <人>] [--evidence <引用>] [--retention <JSON对象>] | link task update --project <id|名> --task <节点id> [--status <状态>] [--artifact <路径>] [--owner <人>] [--evidence <引用>] [--retention <JSON对象>] | link task list --project <id|名> [--status <状态>]' } });
     break;

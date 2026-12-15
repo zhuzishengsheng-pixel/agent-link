@@ -8,7 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { listPeers, homeDir } from '#core/registry.mjs';
-import { mailboxDir, deliver, readMailbox, readCursor } from '#delivery/mailbox.mjs';
+import { mailboxDir, deliver, readMailbox, readCursor, unreadBySession } from '#delivery/mailbox.mjs';
 import { peerState, messageState, stateLabel } from '#core/delivery-ledger.mjs';
 import { loadTree, findNode, subtreeOf, gitLogOf, treeHome, treeJsonPath, readTreeEvents, planTreeResume, treeSeqOf, treeRevOf, TREE_DELTA_VERSION } from '#core/tree.mjs';
 import { readHumanTree } from '#tree/human-store.mjs';
@@ -344,6 +344,14 @@ async function buildIndex() {
         kind: 'blocked-task', severity: 'error', projectId: p.id, taskId: t.id,
         title: t.title, why: '任务被标为 blocked', action: '看阻塞原因并改派或解除', since: t.updatedAt || null,
       });
+      // 失败必须进「待我处理」：不写这条，执行方沉默失败时面板一片绿，只能靠人盯。
+      if (t.status === 'failed') attention.push({
+        kind: 'failed-task', severity: 'error', projectId: p.id, taskId: t.id,
+        title: t.title,
+        why: (t.failure && t.failure.note) ? `失败：${String(t.failure.note).slice(0, 120)}` : '任务失败（未写原因）',
+        action: '看失败原因，决定重试 / 改派 / 收回',
+        since: (t.failure && t.failure.at) || t.updatedAt || null,
+      });
     }
   }
   if (legacyTotal > 0) attention.push({
@@ -375,6 +383,27 @@ async function buildIndex() {
     kind: 'approval', severity: 'warn', approvalId: a.approvalId, title: `${a.verb} 等待人工授权`,
     why: a.summary || 'L≥3 动作', action: '批准/拒绝', since: a.at || null, who: a.who,
   });
+
+  // 未读消息：action 要动手，fyi（回执/告知）读一下即可。
+  // 2026-12-14 的教训：GitHub 完成回执躺在信箱 21 小时没人知道——面板必须给数，不能只留在信箱。
+  let unread = null;
+  try {
+    const u = unreadBySession(String(process.env.AGENT_LINK_INSTANCE_NAME || 'workbuddy'));
+    if (u && u.ok) {
+      unread = { unread: u.unread, pending: u.pending, fyiUnread: u.fyiUnread, sessions: u.sessions };
+      if (u.unread > 0) attention.push({
+        kind: 'unread-mail',
+        severity: u.pending > 0 ? 'warn' : 'info',
+        title: `有 ${u.unread} 条未读消息`,
+        count: u.unread,
+        why: u.pending > 0
+          ? `其中 ${u.pending} 条要你动手，${u.fyiUnread} 条是回执/告知`
+          : '回执/告知，读一下即可（不打断）',
+        action: '打开消息列表查看',
+        since: null,
+      });
+    }
+  } catch { unread = null; }
   for (const s of (controlState.stopped || [])) {
     const taskId = String(s.scope || '').replace(/^task:/, '');
     attention.push({
@@ -418,6 +447,7 @@ async function buildIndex() {
     approvalsError: ap.ok ? null : ap.error,
     attention,
     attentionCount: attention.length,
+    unread,
     sources: sourceSummary(),
     effects,
     control: controlState,

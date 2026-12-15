@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inbox, readCursor } from './mailbox.mjs';
+import { inbox, readCursor, isPendingFor, listSessionMailboxes } from './mailbox.mjs';
 import { isPaused } from '#ops/control.mjs';
 import { sendViaGateway, discoverGateway } from '../adapters/wb-gateway.mjs';
 import { probeCdp, sendViaCdp } from '../adapters/wb-cdp.mjs';
@@ -195,10 +195,35 @@ export function filterActionable(messages, peer) {
 }
 
 function pendingActionable() {
+  // 待办按「会话信箱」算，实例级只进 total：没有 sessionId 就不知道谁该处理。
+  // 只有「别人发我 + intent=action|ask」的才算待办（会打断）；
+  // STATUS / ACK / 告知只进 fyiUnread（计入未读，不打断，但不能消失）。
+  let total = 0;
+  let pending = 0;
+  let fyiUnread = 0;
   const cursor = readCursor(PEER);
-  const r = inbox({ name: PEER, sessionId: null, since: cursor, limit: 0 });
-  if (!r || r.ok === false) return { total: 0, cursor, pending: 0 };
-  return { total: r.total || 0, cursor, pending: filterActionable(r.messages, PEER).length };
+  const perSession = [];
+
+  const inst = inbox({ name: PEER, sessionId: null, since: cursor, limit: 0 });
+  if (inst && inst.ok) total += inst.total || 0;
+
+  const listing = listSessionMailboxes(PEER);
+  for (const box of (listing && listing.ok ? listing.sessions : [])) {
+    const sid = box && box.sessionId;
+    if (!sid) continue;
+    const c = readCursor(PEER, sid);
+    const r = inbox({ name: PEER, sessionId: sid, since: c, limit: 0 });
+    if (!r || r.ok === false) continue;
+    total += r.total || 0;
+    const msgs = r.messages || [];
+    const act = msgs.filter((m) => isPendingFor(m, PEER, sid));
+    const fyi = Math.max(0, msgs.length - act.length);
+    if (act.length || fyi) perSession.push({ sessionId: sid, pending: act.length, unread: fyi });
+    pending += act.length;
+    fyiUnread += fyi;
+  }
+  perSession.sort((a, b) => b.pending - a.pending || b.unread - a.unread);
+  return { total, cursor, pending, fyiUnread, perSession };
 }
 
 // ---------------------------------------------------------------- 守护主体
@@ -207,13 +232,13 @@ async function main() {
   const mode = process.argv[2] || '--watch';
 
   if (mode === '--check') {
-    const { total, cursor, pending } = pendingActionable();
+    const { total, cursor, pending, fyiUnread, perSession } = pendingActionable();
     const sessions = scanSessions(wbHome());
     let gw = null;
     try { const g = await discoverGateway({ timeoutMs: 3000 }); gw = { host: g.host, port: g.port }; }
     catch (e) { gw = { error: e.code || 'NO_CHANNEL', message: e.message }; }
     process.stdout.write(JSON.stringify({
-      peer: PEER, mailboxTotal: total, readCursor: cursor, pending,
+      peer: PEER, mailboxTotal: total, readCursor: cursor, pending, fyiUnread, perSession,
       wbHome: wbHome(), sessionSnapshots: sessions.length, gateway: gw,
     }, null, 2) + '\n');
     return;
@@ -247,14 +272,15 @@ async function main() {
     if (flushing) { dirty = true; return; }
     flushing = true;
     try {
-      const { total, cursor, pending } = pendingActionable();
+      const { total, cursor, pending, fyiUnread } = pendingActionable();
       if (pending > 0 && isPaused({ instance: PEER })) {
         audit({ action: 'paused', pending, total, cursor, trigger });
         return;
       }
       if (pending <= 0) {
         stopRetry();
-        if (trigger !== 'retry') audit({ action: 'idle', pending: 0, total, cursor, trigger });
+        // fyi（STATUS/ACK/告知）不打断，但必须留数：未读不为零时别写「一切正常」。
+        if (trigger !== 'retry') audit({ action: fyiUnread > 0 ? 'idle-unread' : 'idle', pending: 0, fyiUnread, total, cursor, trigger });
         return;
       }
 
@@ -369,12 +395,17 @@ async function main() {
     return;
   }
 
-  // 事件源①：信箱目录（新消息）。只认 workbuddy.jsonl。
+  // 事件源①：信箱目录（新消息）。认本实例的两个层级：
+  //   实例级 workbuddy.jsonl；会话级 workbuddy~<sessionTag>.jsonl
+  // 只认实例级会漏掉带 toSession 的信（2026-12-13 的 GitHub 回执就躺在会话级文件里，21 小时无人提醒）。
   const mbDir = path.join(homeDir(), 'mailbox');
   fs.mkdirSync(mbDir, { recursive: true });
   try {
     const w = fs.watch(mbDir, { persistent: true }, (ev, filename) => {
-      if (filename && String(filename) !== `${PEER}.jsonl`) return;
+      if (filename) {
+        const base = String(filename);
+        if (base !== `${PEER}.jsonl` && !base.startsWith(`${PEER}~`)) return;
+      }
       requestFlush('mail');
     });
     w.on('error', () => { /* 目录不可监视：靠会话事件与启动补一次兜底 */ });

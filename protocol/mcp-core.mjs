@@ -6,7 +6,7 @@
 import { listInstances, health, interrupt } from '../adapters/qoder-bridge.mjs';
 import { sendWithFallback } from '#delivery/router.mjs';
 import { routeStatus, decorateInstances } from '#delivery/route-status.mjs';
-import { registerAgent, listPeers, resolveRole, resolveRegisteredActor, actorError } from '#core/registry.mjs';
+import { registerAgent, listPeers, resolveRole, resolveRegisteredActor, actorError, agentSessionEntries } from '#core/registry.mjs';
 import { validateSchema, validationFailure } from '#core/runtime-schema.mjs';
 import { loadHarnessManifests, manifestRoleForInstance } from '#protocol/harness-registry.mjs';
 import { deliver, inbox, wait, recordObservedFromRead, recordAckFromRead, ack } from '#delivery/mailbox.mjs';
@@ -14,6 +14,7 @@ import * as coord from '#core/coord.mjs';
 import { isStopped } from '#ops/control.mjs';
 // 行动分级：所有工具都过 classify/gate（stdio 与 Streamable HTTP 共用这一处）。
 import { gate, gatePayload, TIERS } from '#protocol/action-tier.mjs';
+import { buildTaskReceipt } from '#core/task-receipt.mjs';
 import { spawnSync } from 'node:child_process';
 import { snapshotFreshness, sinceSummary, attentionOf } from '#identity/align.mjs';
 import path from 'node:path';
@@ -378,7 +379,7 @@ export const TOOLS = [
         project: { type: 'string', description: '项目 id 或名字（整数 taskId 兼容模式需要）' },
         task: { type: 'string', description: '任务节点 id（link_task_add 返回的 task.id）' },
         taskId: { type: ['string', 'integer'], description: '任务节点 id 的别名；整数=项目内第 n 个任务（兼容老客户端）' },
-        status: { type: 'string', enum: ['pending', 'running', 'blocked', 'done'] },
+        status: { type: 'string', enum: ['pending', 'running', 'blocked', 'done', 'failed'] },
         artifact: { type: ['string', 'null'], description: '追加的产物路径（不覆盖旧产物）；null=不追加' },
         owner: { type: ['string', 'null'], description: '一等字段：已注册实例名；省略=不改，null=清空；stale 仍算已注册' },
         evidenceRef: { type: ['string', 'null'], description: '一等字段：证据引用指针；省略=不改，null=清空' },
@@ -396,7 +397,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         project: { type: 'string', description: '项目 id 或名字' },
-        status: { type: 'string', enum: ['pending', 'running', 'blocked', 'done'] },
+        status: { type: 'string', enum: ['pending', 'running', 'blocked', 'done', 'failed'] },
       },
       required: ['project'],
       additionalProperties: false,
@@ -740,6 +741,46 @@ async function ownedFileBatch(fe, identity, batchId) {
 // 每个传输连接调一次；身份只活在本会话里。
 // 身份来源优先级：本连接内 link_register > 宿主注入的 env（AGENT_LINK_INSTANCE_NAME / AGENT_LINK_SESSION_ID）。
 // 后者让 stdio 客户端不必在每次工具调用前先注册一次；沙箱探测与自检也才有 me。
+/**
+ * 任务变 done/failed 时，自动给派单方（createdBy）投一封 STATUS 信。
+ *
+ * 放在 MCP 层而不是树层：树是数据层，不该依赖投递层（否则循环依赖）。
+ * 回执失败**不回滚任务**——记账成功就是成功；但结果里带 receipt 字段如实报出，
+ * 让调用方知道「回信没发出去」，而不是悄悄吞掉。
+ */
+async function sendTaskReceipt(result, { actor, status } = {}) {
+  if (!result || result.ok !== true || !result.task) return result;
+  const t = result.task;
+  const built = buildTaskReceipt(t, actor);
+  if (!built) return result;
+
+  // 对方只有恰好一个已登记会话时才定向；否则投实例级，不猜。
+  // 优先投给派单会话；老任务没记会话时，只有恰好一个已登记会话才定向，多会话就如实报 AMBIGUOUS（不猜）。
+  let toSession = built.toSession || null;
+  if (!toSession) {
+    try {
+      const ss = agentSessionEntries(built.to);
+      if (Array.isArray(ss) && ss.length === 1 && ss[0].sessionId) toSession = ss[0].sessionId;
+    } catch { /* 枚举不到就不定向 */ }
+  }
+
+  const msgId = built.msgId;
+  try {
+    const r = await deliver({
+      from: actor && actor.name, to: built.to, toSession, text: built.text, msgId,
+      meta: { tag: 'REPORT', intent: 'report' },
+    });
+    return {
+      ...result,
+      receipt: (r && r.ok)
+        ? { sent: true, to: built.to, toSession, msgId, duplicate: r.duplicate === true }
+        : { sent: false, to: built.to, toSession, msgId, error: (r && r.error) || null },
+    };
+  } catch (e) {
+    return { ...result, receipt: { sent: false, to: built.to, error: { code: 'RECEIPT_FAILED', message: String((e && e.message) || e).slice(0, 200) } } };
+  }
+}
+
 export function createSession({ configSnippet } = {}) {
   let identity = null;
   {
@@ -957,22 +998,33 @@ export function createSession({ configSnippet } = {}) {
           const s = await treeStore();
           return (await s.addTaskEntry({
             project: args.project, title: args.title, iteration: args.iteration ?? null,
-            assignee: args.assignee ?? null, createdBy: actor.name,
+            assignee: args.assignee ?? null, createdBy: actor.name, creatorSessionId: actor.sessionId ?? null,
             artifact: args.artifact ?? null, note: args.note ?? null,
             owner: args.owner ?? null, evidenceRef: args.evidenceRef ?? null, retention: args.retention ?? null,
           }));
         } catch (e) { return (treeFailure(e, 'link_task_add')); }
+// ---------------------------------------------------------------- 任务收口回执
+
+/**
+ * 任务变 done/failed 时，自动给派单方（createdBy）投一封 STATUS 信。
+ *
+ * 放在 MCP 层而不是树层：树是数据层，不该依赖投递层（否则循环依赖）。
+ * 回执失败**不回滚任务**——记账成功就是成功；但结果里带 receipt 字段如实报出，
+ * 让调用方知道「回信没发出去」，而不是悄悄吞掉。
+ */
+
       case 'link_task_update':
         try {
           const actor = sessionActor(identity);
           if (!actor.ok) return actor;
           const s = await treeStore();
-          return (await s.updateTaskEntry({
+          const r = await s.updateTaskEntry({
             project: args.project ?? null, task: args.task ?? null, taskId: args.taskId ?? null,
             status: args.status, artifact: args.artifact, note: args.note ?? null,
             owner: args.owner, evidenceRef: args.evidenceRef, retention: args.retention,
             updatedBy: actor.name,
-          }));
+          });
+          return await sendTaskReceipt(r, { actor, status: args.status });
         } catch (e) { return (treeFailure(e, 'link_task_update')); }
       case 'link_task_list':
         try {

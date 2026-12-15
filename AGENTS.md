@@ -81,6 +81,18 @@ node link.mjs send --to <对方> --to-session <对方会话> --text "..." \
 HEAD 前进了、entries 一行没增，`unrecorded=true`，自检直接 `ok=false`。它只报告，不自动补写；
 补写必须带可核验证据（commit、文件、测试结果），不许凭回忆填。
 
+## 发布验收（2026-12-14 起，写进规矩——不靠对话记忆）
+
+1. **测试判据**：`npm test`（= `node --test test/*.test.mjs`，别用不带参数的 `node --test`，
+   它会把 `dist/`、`fixtures/` 一起扫了）。基线：旧版本 24 红（20 bridge 隔离 + 4 面板控制台）。
+   通过 = 红项**全部可归入基线**、无新增红；有新增先修再发。
+2. **导出快照**：`node tools/export-public.mjs --to <目录> [--force]`，`blockers` 必须为 0；
+   快照内 `git init` + 首提交，记下 HEAD。
+3. **推送后必须核对远端**：`node tools/verify-publish.mjs --snapshot <目录>`。
+   `match:true` 才算发布完成——对方回「收到」不算。
+4. **不拿「等回执」当完成**：发完推送任务就结束回合、等对方回执，对方读了没推照样漏。
+   要么当场用 verify 脚本确认 match，要么把「等 verify 通过」写成显式待办。
+
 ## 不许做的事
 
 - **不手工 mv/rm 归档**：任何"把东西移走"的动作只走 `node tools/archive-move.mjs --from <目录> --to <目录> --reason "<原因>"`。

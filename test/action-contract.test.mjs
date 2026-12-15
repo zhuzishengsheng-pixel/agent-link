@@ -21,9 +21,11 @@ test('intent：显式优先，其次按 tag 推断，都没有就是 fyi', () =>
   assert.equal(intentOf({ meta: { intent: '不存在的类型' } }), 'fyi', '非法值不崩、不当待办');
 });
 
-test('actionable：只有 action / ask 值得打断', () => {
+test('actionable：action / ask / report 值得打断，其余不打断', () => {
   for (const i of INTENTS) {
-    assert.equal(isActionable({ meta: { intent: i } }), i === 'action' || i === 'ask', i);
+    // report = 执行结果/回执：要读一遍确认（fyi/ack 才是纯告知）。
+    const want = i === 'action' || i === 'ask' || i === 'report';
+    assert.equal(isActionable({ meta: { intent: i } }), want, i);
   }
 });
 

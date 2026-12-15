@@ -137,8 +137,8 @@ function sameSemanticSend(existing, candidate) {
  * 提醒链路只认 action/ask —— 没有动作语义的消息不该占用一轮模型。
  * 显式 meta.intent 优先；否则按 meta.tag 推断；都没有就是 fyi（记录但不打断）。
  */
-export const INTENTS = Object.freeze(['action', 'ask', 'reply', 'ack', 'fyi', 'test']);
-const TAG_TO_INTENT = Object.freeze({ ACTION: 'action', ASK: 'ask', REPLY: 'reply', ACK: 'ack', TEST: 'test', FYI: 'fyi', PING: 'ask' });
+export const INTENTS = Object.freeze(['action', 'ask', 'reply', 'ack', 'fyi', 'report', 'test']);
+const TAG_TO_INTENT = Object.freeze({ ACTION: 'action', ASK: 'ask', REPLY: 'reply', ACK: 'ack', REPORT: 'report', TEST: 'test', FYI: 'fyi', PING: 'ask' });
 
 export function intentOf(msg = {}) {
   const direct = (msg && msg.intent) || (msg && msg.meta && msg.meta.intent);
@@ -149,7 +149,8 @@ export function intentOf(msg = {}) {
 
 export function isActionable(msg = {}) {
   const i = intentOf(msg);
-  return i === 'action' || i === 'ask';
+  // report：执行结果/回执——要读一遍确认，不能算纯告知；fyi/ack 才是不打断的。
+  return i === 'action' || i === 'ask' || i === 'report';
 }
 
 /**
@@ -259,6 +260,34 @@ export function knownSessionBases(name) {
   } catch { /* 目录不存在＝还没有任何会话信箱 */ }
   for (const sid of agentSessions(name)) bases.add(endpointBase(name, sid));
   return bases;
+}
+
+/** 按会话算未读（面板/守护共用口径）：实例级 + 每个会话信箱，各用各的读游标。 */
+export function unreadBySession(name) {
+  if (badName(name)) return fail('BAD_INPUT', `非法实例名：${String(name)}`, '先 link_register');
+  let total = 0;
+  let pending = 0;
+  let fyiUnread = 0;
+  const sessions = [];
+
+  const inst = inbox({ name, sessionId: null, since: readCursor(name), limit: 0 });
+  if (inst && inst.ok) total += inst.total || 0;
+
+  const listing = listSessionMailboxes(name);
+  for (const box of (listing && listing.ok ? listing.sessions : [])) {
+    const sid = box && box.sessionId;
+    if (!sid) continue;
+    const r = inbox({ name, sessionId: sid, since: readCursor(name, sid), limit: 0 });
+    if (!r || r.ok === false) continue;
+    const msgs = r.messages || [];
+    const act = msgs.filter((m) => isPendingFor(m, name, sid));
+    total += r.total || 0;
+    pending += act.length;
+    fyiUnread += Math.max(0, msgs.length - act.length);
+    sessions.push({ sessionId: sid, unread: msgs.length, pending: act.length });
+  }
+  sessions.sort((a, b) => b.pending - a.pending || b.unread - a.unread);
+  return { ok: true, name, total, unread: pending + fyiUnread, pending, fyiUnread, sessions };
 }
 
 function lockFor(base) {
