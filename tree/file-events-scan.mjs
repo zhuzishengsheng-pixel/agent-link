@@ -54,7 +54,8 @@ function collectRoots() {
   const roots = new Set();
   for (const n of tree.nodes || []) {
     if (n.type !== 'project') continue;
-    const gp = (n.git && n.git.gitPath) || (n.extra && n.extra.gitPath) || null;
+    // 树里项目节点的字段是 git.repo（旧名 gitPath 已不在）；两者都认，别只认旧名。
+    const gp = (n.git && (n.git.repo || n.git.gitPath)) || (n.extra && n.extra.gitPath) || null;
     if (!gp) continue;
     if (!fs.existsSync(gp)) continue;
     roots.add(path.resolve(gp));
@@ -90,20 +91,28 @@ function loadSnapshot() {
   try {
     const raw = fs.readFileSync(snapshotPath(), 'utf8');
     const j = JSON.parse(raw);
-    return { files: new Map(Object.entries(j.files || {})), takenAt: j.takenAt || null };
+    // roots：快照对应的扫描范围。范围变了（授权根调整/过滤）不能把别的目录当 deleted——按重建基线处理。
+    return { files: new Map(Object.entries(j.files || {})), takenAt: j.takenAt || null, roots: Array.isArray(j.roots) ? j.roots : null };
   } catch {
-    return { files: new Map(), takenAt: null };
+    return { files: new Map(), takenAt: null, roots: null };
   }
 }
 
-function saveSnapshot(files) {
+function saveSnapshot(files, roots = []) {
   try {
     fs.mkdirSync(runDir(), { recursive: true });
-    const obj = { takenAt: stamp(), count: files.size, files: Object.fromEntries(files) };
+    const obj = { takenAt: stamp(), count: files.size, roots, files: Object.fromEntries(files) };
     fs.writeFileSync(snapshotPath(), JSON.stringify(obj) + '\n');
   } catch (e) {
     say(`快照写失败：${String((e && e.message) || e).slice(0, 120)}`);
   }
+}
+
+function sameRange(prevRoots, nextRoots) {
+  if (!Array.isArray(prevRoots)) return false; // 旧快照没记范围 → 重建基线
+  const a = [...prevRoots].sort();
+  const b = [...nextRoots].sort();
+  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 // 对比：返回 {added, modified, deleted}
@@ -133,9 +142,14 @@ async function recordChanges(changes, { dry = false } = {}) {
   }
 
   const fe = await import('./file-events.mjs');
+  // 授权目录 id 会改名/拆分（2026-12-13 后已经没有 'ccwork' 这个 id 了）——不再硬编码，从声明清单取。
+  const loaded = fe.loadAgentRoots({});
+  if (!loaded.ok) return { ok: false, error: loaded.error, phase: 'loadAgentRoots' };
+  const rootIds = loaded.roots.map((r) => r.id);
   const batch = await fe.beginBatch({
-    roots: ['ccwork'],
-    agentRef: { agentId: 'workbuddy', instance: 'workbuddy', displayName: 'WorkBuddy 采集器' },
+    roots: rootIds,
+    // 不冒名 workbuddy：采集器就是采集器（2026-12-15 修）。
+    agentRef: { agentId: 'file-events-scan', instance: 'file-events-scan', displayName: '项目文件采集器（扫描）' },
     sessionRef: { sessionId: 'file-events-scan' },
     idempotencyKey: `scan-${Date.now()}`,
   });
@@ -170,9 +184,9 @@ async function recordChanges(changes, { dry = false } = {}) {
   const manifest = {
     batchId,
     at: stamp(),
-    agent: 'workbuddy',
+    agent: 'file-events-scan',
     session: 'file-events-scan',
-    roots: ['ccwork'],
+    roots: rootIds,
     counts: { added: changes.added.length, modified: changes.modified.length, deleted: changes.deleted.length, recorded },
     changes: [
       ...changes.added.slice(0, 100).map(x => ({ action: 'add', path: x.path, bytes: x.size, mtime: x.mtime })),
@@ -214,9 +228,17 @@ async function recordChanges(changes, { dry = false } = {}) {
 
 export async function scanOnce({ dry = false, maxDepth = intOr(process.env.AGENT_LINK_SCAN_MAX_DEPTH, 6) } = {}) {
   const t0 = Date.now();
-  const roots = collectRoots();
+  const fe0 = await import('./file-events.mjs');
+  // 扫描范围必须落在声明根（授权目录）里：collectRoots() 给的是树里 23 个项目 git 目录，
+  // 其中很多不在 8 个声明根内，recordFileEvent 会 PATH_OUTSIDE_ROOT 拒掉（2026-12-15 实测）。
+  // 只扫「项目目录 ∩ 声明根」，不碰授权目录外的东西。
+  const loadedRoots = fe0.loadAgentRoots({});
+  if (!loadedRoots.ok) return { ok: false, error: loadedRoots.error, phase: 'loadAgentRoots' };
+  const roots = collectRoots().filter((p) => fe0.pickRoot(p, loadedRoots.roots));
   const prev = loadSnapshot();
-  const isFirst = !prev.takenAt;
+  // 首次扫描，或扫描范围变了（旧快照是 23 个项目、现在只剩授权根内 1 个）→ 按重建基线处理，
+  // 否则范围外的文件会被 diff 成 deleted，记出一堆假的“删了”。
+  const isFirst = !prev.takenAt || !sameRange(prev.roots, roots);
 
   const next = new Map();
   for (const r of roots) {
@@ -235,7 +257,10 @@ export async function scanOnce({ dry = false, maxDepth = intOr(process.env.AGENT
     result.files = next.size;
   }
 
-  if (!dry) saveSnapshot(next);
+  // 记录失败绝不推进快照：否则失败的变化下次 diff 不出来 = 被吞（2026-12-15 实测：
+  // ROOT_NOT_DECLARED / PATH_OUTSIDE_ROOT 两次失败后 events 仍 0，而变化全进了快照）。
+  const hadFailure = Boolean(result && (result.ok === false || (result.failureCount || 0) > 0));
+  if (!dry && !hadFailure) saveSnapshot(next, roots);
   result.ms = Date.now() - t0;
   return result;
 }
