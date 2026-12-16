@@ -143,7 +143,7 @@ function checkData() {
   else add('warn', 'file-events', '账本不存在（采集器还没记录过变更）', 'node service.mjs start 会起采集器');
 }
 
-function checkProcs() {
+async function checkProcs() {
   // 不用 wmic/tasklist 枚举命令行（Windows 11 常缺 wmic，tasklist 又无命令行），
   // 改读 run/*.pid 并核 PID 存活 + 端口 PID 反推，跨平台且准。
   const runDir = path.join(HOME, 'run');
@@ -169,8 +169,17 @@ function checkProcs() {
   for (const [name, pid] of Object.entries(named)) {
     add('ok', 'process', `${name} 在跑（pid ${pid}）`);
   }
-  // 只提示「该有但没有」的守护
-  const expected = ['wb-notify', 'file-events-scan', 'mail-waker', 'bridge-watch'];
+  // 只提示「该有但没有」的守护；disabled（默认关的 wb-notify/mail-waker）不算「该有」（2026-12-16 对齐 enabled 口径）。
+  let wbOn = true;
+  let mwOn = true;
+  try {
+    const svc = await import('../service.mjs');
+    if (typeof svc.wbNotifyEnabled === 'function') wbOn = svc.wbNotifyEnabled();
+    if (typeof svc.mailWakerEnabled === 'function') mwOn = svc.mailWakerEnabled();
+  } catch { /* 读不到就按旧名单 */ }
+  const expected = ['file-events-scan', 'bridge-watch'];
+  if (wbOn) expected.push('wb-notify');
+  if (mwOn) expected.push('mail-waker');
   for (const name of expected) {
     if (!named[name]) add('warn', 'process', `${name} 未在跑`, 'node service.mjs start（守护会一起拉起）');
   }
@@ -192,7 +201,7 @@ async function main() {
   await checkEnv();
   await checkServices();
   checkData();
-  checkProcs();
+  await checkProcs();
 
   const errors = findings.filter((f) => f.level === 'error');
   const warns = findings.filter((f) => f.level === 'warn');

@@ -260,7 +260,11 @@ export async function scanOnce({ dry = false, maxDepth = intOr(process.env.AGENT
   // 记录失败绝不推进快照：否则失败的变化下次 diff 不出来 = 被吞（2026-12-15 实测：
   // ROOT_NOT_DECLARED / PATH_OUTSIDE_ROOT 两次失败后 events 仍 0，而变化全进了快照）。
   const hadFailure = Boolean(result && (result.ok === false || (result.failureCount || 0) > 0));
-  if (!dry && !hadFailure) saveSnapshot(next, roots);
+  if (!dry && !hadFailure) {
+    saveSnapshot(next, roots);
+    // 保留策略（30 天，env 可调）：账本/清单按时间过期，防单调增长（2026-12-15 用户定）。
+    try { result.pruned = fe0.pruneLedger({ home: treeHome() }); } catch (e) { result.pruneError = String((e && e.message) || e).slice(0, 120); }
+  }
   result.ms = Date.now() - t0;
   return result;
 }

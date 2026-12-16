@@ -793,9 +793,9 @@ export async function stopBridgeWatch() {
 // 信箱有新消息或会话活动一变，且有「真正未读」且网关可达，就往它的活会话注入 [COORD] 提醒。无端口、不做 HTTP 健康探测，
 // 所以也不进 managedServices()，由这里单独按 pidfile 管（与 bridge-watch 同形）。
 export function wbNotifyEnabled() {
-  if (process.env.AGENT_LINK_WB_NOTIFY === '0') return false;
-  if (process.env.AGENT_LINK_WB_NOTIFY === '1') return true;
-  return IS_WIN;   // WorkBuddy 网关是 Windows 本体的事；Linux 侧默认不起
+  // 2026-12-16 修正：startAll 的启动门是「显式 AGENT_LINK_WB_NOTIFY=1」（默认关：防新建会话烧默认贵模型）。
+  // 旧口径返回 IS_WIN=true 会让 status 误报 stopped（不是 disabled）→ doctor 报警 + ensure 每天空试 5 次。
+  return IS_WIN && String(process.env.AGENT_LINK_WB_NOTIFY || '') === '1';
 }
 
 function wbNotifyScript() { return path.join(REPO_ROOT, 'delivery', 'wb-notify.mjs'); }
@@ -889,9 +889,8 @@ export async function stopFileEventsScan() {
 // 任何实例有新邮件到达，就用它的桥（/inject，queue 模式不打断）把目标会话叫醒；正文留信箱。
 // 只敲有桥口的实例；room-only（workbuddy）由 wb-notify 负责。无端口、按 pidfile 管。
 export function mailWakerEnabled() {
-  if (process.env.AGENT_LINK_MAIL_WAKER === '0') return false;
-  if (process.env.AGENT_LINK_MAIL_WAKER === '1') return true;
-  return IS_WIN;
+  // 2026-12-16 修正：与 startAll 的启动门一致——显式 AGENT_LINK_MAIL_WAKER=1 才 enabled（默认关）。
+  return IS_WIN && String(process.env.AGENT_LINK_MAIL_WAKER || '') === '1';
 }
 
 function mailWakerScript() { return path.join(REPO_ROOT, 'delivery', 'mail-waker.mjs'); }
@@ -1124,6 +1123,15 @@ export async function statusAll() {
     stalePidFile: Boolean(efRec && !efAlive),
     log: logTail('effect-runner'),
   };
+  const fesRec = readPidFile('file-events-scan');
+  const fesAlive = fesRec ? isAlive(fesRec.pid) : false;
+  const fileEventsScan = {
+    enabled: fileEventsScanEnabled(),
+    pid: fesAlive ? fesRec.pid : null,
+    alive: fesAlive,
+    stalePidFile: Boolean(fesRec && !fesAlive),
+    log: logTail('file-events-scan'),
+  };
   const resume = planSummary(readPlan(home), Date.now(), home);
   // 事件源只做轻量概览（pidfile + 文件存在），完整诊断走 /api/sources 或 tools/source-status.mjs。
   let sources = null;
@@ -1148,6 +1156,8 @@ export async function statusAll() {
     mailWaker,
     resumeWatch,
     effectRunner,
+    // 2026-12-15 修：statusAll 漏了 fileEventsScan → status --tsv 看不到 → ensure 永不补它（掉线不自愈）。
+    fileEventsScan,
     resume,
     sources,
     autostart: auto,

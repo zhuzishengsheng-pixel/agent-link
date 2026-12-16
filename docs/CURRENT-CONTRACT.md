@@ -13,7 +13,7 @@ node --test test/current-contract.test.mjs
 
 | 字段 | 当前值 | 来源（现读，不抄） |
 |------|--------|--------------------|
-| `agentLinkVersion` | 0.5.2 | `package.json` 的 `version` |
+| `agentLinkVersion` | 0.5.3 | `package.json` 的 `version` |
 | `mcpToolCount` | 41 | 真实 `import { TOOLS } from protocol/mcp-core.mjs` 后取 `.length` |
 | `mcpHttpDefaultPort` | 8791 | `protocol/mcp-http.mjs` 的 `AGENT_LINK_MCP_PORT \|\| 8791` |
 | `mcpHttpEndpoint` | `/mcp/` | `protocol/mcp-http.mjs` 的 `ENDPOINT` |

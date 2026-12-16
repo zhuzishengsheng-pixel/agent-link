@@ -1,6 +1,6 @@
 {
   "name": "agent-link",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": false,
   "description": "给多实例、多会话 Agent 的通讯与项目管理底座和协议。本机文件即总线，不经过云端。",
   "type": "module",

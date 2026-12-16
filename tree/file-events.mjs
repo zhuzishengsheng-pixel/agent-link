@@ -794,3 +794,52 @@ export function readEvents({ home, batchId, action, eventId, afterSeq, limit } =
     stats: { rows: ledger.rows.length, matched, returned: rows.length, corrupt: ledger.corrupt.length, corruptReturned: Math.min(ledger.corrupt.length, cap), maxSeq: ledger.maxSeq },
   };
 }
+
+// ---------------------------------------------------------------- 保留策略（2026-12-15 用户令：暂定 30 天）
+
+/**
+ * 账本保留：超过 days 天的批次/事件行按 `at` 过期，manifests 按 mtime 过期。
+ * 为什么：scan 常驻后每次变化 = 1 批 + 1 manifest，无上限会单调涨；天数可调（env，缺省 30）。
+ * 行内 recHash 是单行完整性（无链），按行裁剪不会破坏其余行；坏行/无 at 的行保留不静默丢。
+ */
+export function fileEventsRetentionDays(env = process.env) {
+  const n = Number(env.AGENT_LINK_FILE_EVENTS_RETENTION_DAYS);
+  return Number.isFinite(n) && n > 0 ? n : 30;
+}
+
+export function pruneLedger({ home = treeHome(), days = fileEventsRetentionDays(), now = Date.now() } = {}) {
+  const cutoff = now - days * 24 * 3600 * 1000;
+  const pruneJsonl = (file) => {
+    let raw;
+    try { raw = fs.readFileSync(file, 'utf8'); } catch { return 0; }
+    const keep = [];
+    let removed = 0;
+    for (const line of raw.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      let at = NaN;
+      try { at = Date.parse(JSON.parse(line).at); } catch { /* 坏行保留 */ }
+      if (Number.isFinite(at) && at < cutoff) { removed += 1; continue; }
+      keep.push(line);
+    }
+    if (removed) {
+      const tmp = `${file}.prune.tmp`;
+      fs.writeFileSync(tmp, keep.join('\n') + (keep.length ? '\n' : ''));
+      fs.renameSync(tmp, file);
+    }
+    return removed;
+  };
+  const removedEvents = pruneJsonl(eventsPath(home));
+  const removedBatches = pruneJsonl(batchesPath(home));
+  let removedManifests = 0;
+  const mdir = path.join(ledgerDir(home), 'manifests');
+  try {
+    for (const f of fs.readdirSync(mdir)) {
+      const p = path.join(mdir, f);
+      try {
+        const st = fs.statSync(p);
+        if (st.isFile() && st.mtimeMs < cutoff) { fs.unlinkSync(p); removedManifests += 1; }
+      } catch { /* 并发/权限：跳过 */ }
+    }
+  } catch { /* 无 manifests 目录 */ }
+  return { ok: true, days, cutoff: new Date(cutoff).toISOString(), removedEvents, removedBatches, removedManifests };
+}
